@@ -8843,6 +8843,17 @@
     // have reported it. A change of item has to hold before we believe it.
     var _ppNextId = null, _ppNextSeen = 0;
 
+    // [#34] Items that have finished and still owe the user a prompt.
+    //
+    // Only one toast is on screen at a time, so during a binge the next
+    // episode can finish while the previous episode's prompt is still up.
+    // Dropping that one silently is what a lab run caught: three episodes
+    // played, episode 2 was never asked about, because its prompt was
+    // declined while episode 1's was showing and nothing ever retried.
+    // They queue instead, and the heartbeat drains them in the order they
+    // were watched.
+    var _ppPending = [], _ppBusy = false;
+
     function startPostPlaybackPopup() {
         if (!_STARTRACK_CONFIG.postPlaybackRatingPopup) return;
 
@@ -8860,6 +8871,7 @@
         // finished — instead of A, the one he had.
         setInterval(function () {
             try {
+                _ppDrain();                       // anything still owed a prompt
                 var active = isPlayerLikelyActive();
                 if (active) {
                     // [#21] Ask the server what is playing. Throttled to every
@@ -8937,27 +8949,59 @@
         _maybePromptFor(finished, true);
     }
 
-    // Ask about one item, at most once per page session, and never if it is
-    // already rated or the user has turned the prompt off for themselves.
+    // Note that an item finished and owes the user a prompt. Queued rather
+    // than shown, because only one toast fits on screen; _ppDrain decides when.
     function _maybePromptFor(itemId, playerStillActive) {
         if (!itemId || _ppPrompted[itemId]) return;
         if (_userPrefs().hidePostPlayback) return;
-        apiGet(itemId).then(function (d) {
-            var uid = getUserId();
+        for (var i = 0; i < _ppPending.length; i++) {
+            if (_ppPending[i].id === itemId) return;      // already waiting
+        }
+        _ppPending.push({ id: itemId, active: !!playerStillActive });
+        _ppDrain();
+    }
+
+    // Show the oldest queued prompt, if the screen is free.
+    //
+    // Runs from the 1s heartbeat as well as on arrival, so an item whose turn
+    // came while another toast was up is asked about as soon as that one is
+    // dismissed or times out, instead of being lost.
+    function _ppDrain() {
+        if (_ppBusy || !_ppPending.length) return;
+        if (document.getElementById('ir-pp-prompt')) return;   // screen is busy
+        if (_userPrefs().hidePostPlayback) { _ppPending.length = 0; return; }
+
+        var next = _ppPending[0];
+        _ppBusy = true;
+
+        apiGet(next.id).then(function (d) {
+            var uid  = getUserId();
             var mine = (d && d.userRatings || []).find(function (u) { return u.userId === uid; });
-            if (mine) return;                 // already rated
+            if (mine) {                       // rated in the meantime; nothing to ask
+                _ppDrop(next.id);
+                return;
+            }
             // [#34] Name the item. Asking "rate this?" over the episode that is
             // already playing is ambiguous otherwise, which is half of what he
             // reported: he could not tell which episode he was being asked about.
-            _ppItemLabel(itemId).then(function (label) {
-                // Marked only when a prompt really went up. Bailing out
-                // because an older prompt is still on screen must not count
-                // as having asked, or that episode is silently skipped.
-                if (showPostPlaybackPrompt(itemId, label, playerStillActive)) {
-                    _ppPrompted[itemId] = true;
+            return _ppItemLabel(next.id).then(function (label) {
+                if (showPostPlaybackPrompt(next.id, label, next.active)) {
+                    _ppPrompted[next.id] = true;
+                    _ppDrop(next.id);
                 }
+                // If it still would not render, leave it queued; the next tick
+                // tries again.
             });
-        }).catch(function () {});
+        }).catch(function () {
+            // A lookup that fails is not worth retrying forever.
+            _ppDrop(next.id);
+        }).finally(function () { _ppBusy = false; });
+    }
+
+    function _ppDrop(itemId) {
+        for (var i = 0; i < _ppPending.length; i++) {
+            if (_ppPending[i].id === itemId) { _ppPending.splice(i, 1); return; }
+        }
     }
 
     // Best-effort "Series - S01E02 - Title", or just the title, or null.

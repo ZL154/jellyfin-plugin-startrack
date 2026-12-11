@@ -97,12 +97,40 @@ namespace Jellyfin.Plugin.InternalRating.Tests
         }
 
         [Fact]
+        public void AnItemThatFinishedWhileAnotherPromptWasUpIsQueuedNotLost()
+        {
+            // Caught on a 12.4 lab: three episodes autoplayed, and episode 2
+            // was never asked about. Its prompt was declined because episode
+            // 1's toast was still on screen, and nothing retried. Finished
+            // items queue now and the heartbeat drains them in watch order.
+            Assert.Contains("_ppPending", Widget, StringComparison.Ordinal);
+            Assert.Contains("function _ppDrain()", Widget, StringComparison.Ordinal);
+            // Drained from the heartbeat, not only on arrival.
+            Assert.Matches(
+                new Regex(@"_ppDrain\(\);\s*//[^
+]*
+\s*var active = isPlayerLikelyActive\(\);", RegexOptions.None),
+                Widget);
+            // Still queued when it would not render, so the next tick retries.
+            Assert.Contains("if (document.getElementById('ir-pp-prompt')) return;   // screen is busy",
+                            Widget, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void TheSameItemIsNotQueuedTwice()
+        {
+            Assert.Contains("already waiting", Widget, StringComparison.Ordinal);
+        }
+
+        [Fact]
         public void APromptThatDidNotRenderIsNotCountedAsHavingAsked()
         {
             // showPostPlaybackPrompt bails out when one is already on screen.
-            // Marking the item asked-about regardless would silently skip it.
+            // Marking the item asked-about regardless would silently skip it:
+            // it is marked, and removed from the queue, only once a toast is
+            // genuinely up.
             Assert.Matches(
-                new Regex(@"if \(showPostPlaybackPrompt\(itemId, label, playerStillActive\)\) \{\s*\r?\n\s*_ppPrompted\[itemId\] = true;", RegexOptions.None),
+                new Regex(@"if \(showPostPlaybackPrompt\(next\.id, label, next\.active\)\) \{\s*\r?\n\s*_ppPrompted\[next\.id\] = true;", RegexOptions.None),
                 Widget);
             Assert.Contains("if (document.getElementById('ir-pp-prompt')) return false;", Widget, StringComparison.Ordinal);
         }
