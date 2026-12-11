@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -11,32 +14,53 @@ using System.Threading.Tasks;
 namespace Jellyfin.Plugin.InternalRating.ExternalSync.Providers
 {
     // -------------------------------------------------------------------------
-    // Yamtrack-specific JSON DTOs (internal — not part of the public API surface)
+    // Yamtrack JSON DTOs
+    //
+    // [#35, captmaltese] Every shape here was guessed when this provider was
+    // written and every guess was wrong, which is how a sync turned into 40,000
+    // duplicate rows on a real server. They now follow Yamtrack's published
+    // OpenAPI document (openapi.yaml, info.version 0.1.2):
+    //
+    //   * a list response is an ENVELOPE, { pagination, results }, not an array
+    //   * the external id lives at item.media_id and is a STRING, not an int
+    //   * the title is item.title; there is no year field anywhere
+    //   * score is a nullable double at the top level, not an int
+    //   * status is an integer enum, and omitting it means 0 = Planning
     // -------------------------------------------------------------------------
 
-    /// <summary>
-    /// Nested media info inside a Yamtrack list item.
-    /// VERIFY at smoke-test: exact field names may differ across Yamtrack versions.
-    /// </summary>
-    internal sealed class YamtrackMediaInfo
+    /// <summary>The <c>pagination</c> block of a Yamtrack list response.</summary>
+    internal sealed class YamtrackPagination
     {
-        [JsonPropertyName("title")] public string? Title { get; set; }
-        [JsonPropertyName("year")]  public int?    Year  { get; set; }
+        [JsonPropertyName("total")]  public int?    Total  { get; set; }
+        [JsonPropertyName("limit")]  public int?    Limit  { get; set; }
+        [JsonPropertyName("offset")] public int?    Offset { get; set; }
+        [JsonPropertyName("next")]   public string? Next   { get; set; }
     }
 
-    /// <summary>
-    /// Single item from GET /api/v1/media/{type}/.
-    /// VERIFY at smoke-test: field names, nullable behaviour, and whether tmdb id
-    /// is in media_id (int) or a nested ids object.
-    /// </summary>
-    internal sealed class YamtrackListItem
+    /// <summary>The <c>item</c> block: the title itself, as opposed to the user's tracking of it.</summary>
+    internal sealed class YamtrackItem
     {
-        [JsonPropertyName("media_id")] public int?    MediaId { get; set; }
-        [JsonPropertyName("source")]   public string? Source  { get; set; }
-        // VERIFY at smoke-test: score field name (may be "score", "rating", or nested)
-        [JsonPropertyName("score")]    public int?    Score   { get; set; }
-        // VERIFY at smoke-test: title may be at item level or nested under "media"
-        [JsonPropertyName("media")]    public YamtrackMediaInfo? Media { get; set; }
+        /// <summary>The provider's id for the title — a STRING in Yamtrack's schema, e.g. "100088".</summary>
+        [JsonPropertyName("media_id")]  public string? MediaId   { get; set; }
+        [JsonPropertyName("source")]    public string? Source    { get; set; }
+        [JsonPropertyName("media_type")] public string? MediaType { get; set; }
+        [JsonPropertyName("title")]     public string? Title     { get; set; }
+    }
+
+    /// <summary>One row of <c>GET /api/v1/media/{media_type}/</c>.</summary>
+    internal sealed class YamtrackMedia
+    {
+        [JsonPropertyName("id")]     public int?           Id     { get; set; }
+        [JsonPropertyName("item")]   public YamtrackItem?  Item   { get; set; }
+        [JsonPropertyName("score")]  public double?        Score  { get; set; }
+        [JsonPropertyName("status")] public int?           Status { get; set; }
+    }
+
+    /// <summary>The envelope <c>GET /api/v1/media/{media_type}/</c> returns.</summary>
+    internal sealed class YamtrackPage
+    {
+        [JsonPropertyName("pagination")] public YamtrackPagination? Pagination { get; set; }
+        [JsonPropertyName("results")]    public List<YamtrackMedia>? Results    { get; set; }
     }
 
     // -------------------------------------------------------------------------
@@ -44,24 +68,37 @@ namespace Jellyfin.Plugin.InternalRating.ExternalSync.Providers
     // -------------------------------------------------------------------------
 
     /// <summary>
-    /// Implements <see cref="IExternalRatingProvider"/> for Yamtrack
-    /// (self-hosted Django REST Framework media tracker).
-    ///
-    /// Auth: header <c>Authorization: Token {conn.ApiToken}</c> (DRF default).
-    /// Base URL: <c>conn.BaseUrl</c> (trim trailing slash).
+    /// Implements <see cref="IExternalRatingProvider"/> for Yamtrack and its
+    /// forks (Floppy), self-hosted media trackers with a documented REST API.
     ///
     /// Media type map: "movie" → "movie", "show"/"episode" → "tv".
-    /// ID strategy: use <c>source=tmdb</c> with <c>media_id = Tmdb</c>.
-    ///   Ratings with no Tmdb id are skipped (no reliable mapping to Yamtrack).
-    ///
-    /// Score scale: ASSUME 0–10 (StarTrack's 0.5–5 half-stars × 2 via RatingScale).
-    /// VERIFY at smoke-test: actual Yamtrack score scale + exact API field names.
-    ///
-    /// NOTE: Episode-level push is not implemented in v1 (episodes map to "tv" type).
+    /// Id strategy: <c>source=tmdb</c> with <c>media_id</c> = the Tmdb id as a
+    /// string. Ratings with no Tmdb id are skipped; there is no other reliable
+    /// mapping, and guessing by title is how entries land on the wrong film.
     /// </summary>
     public sealed class YamtrackProvider : IExternalRatingProvider
     {
+        /// <summary>Yamtrack's MediaStatusEnum: 0 Planning, 1 In Progress, 2 Paused, 3 Completed, 4 Dropped.</summary>
+        private const int StatusCompleted = 3;
+
+        /// <summary>One page of a list response. The server caps this; it is a request, not a promise.</summary>
+        private const int PageSize = 100;
+
+        /// <summary>Stop following pagination after this many pages, so a server that always reports a next page cannot spin forever.</summary>
+        private const int MaxPages = 200;
+
         private readonly HttpClient _http;
+
+        /// <summary>
+        /// The auth scheme each base URL answered to, remembered after the first
+        /// successful request. Yamtrack's own schema documents bearer and
+        /// X-API-Key; the DRF-style "Token" prefix is what this plugin shipped
+        /// with and what at least one fork accepts, so all three are tried
+        /// rather than breaking the servers that already work.
+        /// </summary>
+        private static readonly ConcurrentDictionary<string, string> _authScheme = new(StringComparer.OrdinalIgnoreCase);
+
+        private static readonly string[] AuthSchemes = { "Bearer", "Token", "X-API-Key" };
 
         /// <param name="http">Injected HttpClient. Tests pass a stub; runtime passes a real client.</param>
         public YamtrackProvider(HttpClient http)
@@ -70,15 +107,8 @@ namespace Jellyfin.Plugin.InternalRating.ExternalSync.Providers
         /// <inheritdoc />
         public ProviderId Id => ProviderId.Yamtrack;
 
-        // ------------------------------------------------------------------ //
-        // EnsureTokenAsync
-        // ------------------------------------------------------------------ //
-
         /// <inheritdoc />
-        /// <remarks>
-        /// Yamtrack uses a static API token (DRF Token auth). No refresh flow exists.
-        /// Always returns false — no HTTP call is made.
-        /// </remarks>
+        /// <remarks>Yamtrack uses a static API token. There is no refresh flow and no HTTP call here.</remarks>
         public Task<bool> EnsureTokenAsync(ProviderConnection conn, CancellationToken ct)
             => Task.FromResult(false);
 
@@ -86,65 +116,110 @@ namespace Jellyfin.Plugin.InternalRating.ExternalSync.Providers
         // Push
         // ------------------------------------------------------------------ //
 
-        /// <inheritdoc />
+        /// <summary>
+        /// Sends ratings to Yamtrack, updating what is already tracked instead
+        /// of tracking it again.
+        /// </summary>
         /// <remarks>
-        /// For each rating with a Tmdb id:
-        ///   <c>POST {base}/api/v1/media/{yamtrackType}/</c>
-        ///   body: <c>{ "media_id": &lt;tmdb&gt;, "source": "tmdb", "score": &lt;0-10&gt; }</c>
+        /// [#35] The previous version POSTed every rating on every sync in the
+        /// belief that the endpoint upserted. It does not: POST means "track a
+        /// new media item" and answers 409 when the title is already tracked.
+        /// Updating is a PATCH to the item's own URL. Combined with a pull that
+        /// silently reported the remote as empty, that produced one new row per
+        /// film per ten-minute tick — 40,000 of them over two days.
         ///
-        /// This upserts the entry and sets the score in Yamtrack.
-        /// Ratings without a Tmdb id are skipped (no reliable id mapping).
-        /// HTTP 200, 201, and any other 2xx are treated as success.
-        ///
-        /// VERIFY at smoke-test: whether a separate PATCH is needed to set the score
-        /// after initial creation (current approach sends score in the POST body).
+        /// So: read what is tracked first, PATCH those, POST only the rest, and
+        /// treat a 409 as "someone tracked it in between" and PATCH instead.
+        /// If the read fails this throws rather than guessing the remote is
+        /// empty, because guessing empty is what caused the damage.
         /// </remarks>
         public async Task<int> PushRatingsAsync(
             ProviderConnection conn,
             IReadOnlyList<ExternalRating> ratings,
             CancellationToken ct)
         {
-            if (ratings.Count == 0)
-                return 0;
+            if (ratings.Count == 0) return 0;
 
             var baseUrl  = conn.BaseUrl?.TrimEnd('/');
             var apiToken = conn.ApiToken;
+            if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(apiToken)) return 0;
 
-            if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(apiToken))
-                return 0;
+            // What the server already tracks, per type, keyed "source:media_id".
+            var tracked = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
 
-            int successCount = 0;
+            int pushed = 0;
 
             foreach (var r in ratings)
             {
-                // Skip ratings with no Tmdb id — cannot map to Yamtrack without it
-                if (!r.Tmdb.HasValue)
-                    continue;
+                if (!r.Tmdb.HasValue) continue;           // no id we can trust
 
-                var yamtrackType = ToYamtrackType(r.MediaType);
-                // VERIFY at smoke-test: score scale — assuming 0-10 (StarTrack half-stars × 2)
-                int score = RatingScale.ToService10(r.Stars);
+                var type    = ToYamtrackType(r.MediaType);
+                var mediaId = r.Tmdb.Value.ToString(CultureInfo.InvariantCulture);
 
-                var body = new
+                if (!tracked.TryGetValue(type, out var have))
                 {
-                    media_id = r.Tmdb.Value,
-                    source   = "tmdb",
-                    score
-                };
-                var json = JsonSerializer.Serialize(body);
+                    have = await TrackedKeysAsync(baseUrl, apiToken, type, ct).ConfigureAwait(false);
+                    tracked[type] = have;
+                }
 
-                string postUrl = $"{baseUrl}/api/v1/media/{yamtrackType}/";
+                var key = "tmdb:" + mediaId;
+                var ok  = have.Contains(key)
+                    ? await PatchAsync(baseUrl, apiToken, type, mediaId, r, ct).ConfigureAwait(false)
+                    : await PostAsync(baseUrl, apiToken, type, mediaId, r, have, ct).ConfigureAwait(false);
 
-                using var req  = BuildRequest(HttpMethod.Post, postUrl, apiToken, json);
-                using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
-
-                if (resp.IsSuccessStatusCode)
-                    successCount++;
-                // Non-2xx: silently skip individual failures to be tolerant
-                // VERIFY at smoke-test: whether error responses need special handling
+                if (ok) pushed++;
             }
 
-            return successCount;
+            return pushed;
+        }
+
+        /// <summary>Track a title that is not tracked yet; a 409 means it is after all, so update it.</summary>
+        private async Task<bool> PostAsync(
+            string baseUrl, string apiToken, string type, string mediaId,
+            ExternalRating r, HashSet<string> have, CancellationToken ct)
+        {
+            var body = JsonSerializer.Serialize(new
+            {
+                source   = "tmdb",
+                media_id = mediaId,
+                title    = r.Title,
+                score    = ToScore(r.Stars),
+                // A rating is StarTrack's record that somebody watched the thing
+                // and formed an opinion about it, so it is tracked as Completed.
+                // Leaving this out is what filed everything under Planning (#35).
+                status   = StatusCompleted
+            });
+
+            using var resp = await SendAsync(HttpMethod.Post, $"{baseUrl}/api/v1/media/{type}/", baseUrl, apiToken, body, ct)
+                                   .ConfigureAwait(false);
+
+            if (resp.StatusCode == HttpStatusCode.Conflict)
+            {
+                have.Add("tmdb:" + mediaId);
+                return await PatchAsync(baseUrl, apiToken, type, mediaId, r, ct).ConfigureAwait(false);
+            }
+
+            if (resp.IsSuccessStatusCode) { have.Add("tmdb:" + mediaId); return true; }
+            return false;
+        }
+
+        /// <summary>Update the score and status of something already tracked.</summary>
+        private async Task<bool> PatchAsync(
+            string baseUrl, string apiToken, string type, string mediaId,
+            ExternalRating r, CancellationToken ct)
+        {
+            var body = JsonSerializer.Serialize(new
+            {
+                score  = ToScore(r.Stars),
+                status = StatusCompleted
+            });
+
+            using var resp = await SendAsync(
+                new HttpMethod("PATCH"),
+                $"{baseUrl}/api/v1/media/{type}/tmdb/{mediaId}/",
+                baseUrl, apiToken, body, ct).ConfigureAwait(false);
+
+            return resp.IsSuccessStatusCode;
         }
 
         // ------------------------------------------------------------------ //
@@ -153,14 +228,9 @@ namespace Jellyfin.Plugin.InternalRating.ExternalSync.Providers
 
         /// <inheritdoc />
         /// <remarks>
-        /// Fetches <c>GET {base}/api/v1/media/movie/</c> and
-        /// <c>GET {base}/api/v1/media/tv/</c>.
-        /// Each returns an array of items; items with a null/zero score are skipped.
-        /// Items with source=tmdb populate the Tmdb field; others have Tmdb=null.
-        ///
-        /// VERIFY at smoke-test: exact field names, whether pagination exists,
-        /// and whether title is at item level or nested under "media".
-        /// RatedAt defaults to UtcNow — Yamtrack list API does not expose rated_at.
+        /// Reads <c>GET /api/v1/media/movie/</c> and <c>/api/v1/media/tv/</c>,
+        /// following the pagination envelope. Items with no score are skipped:
+        /// they are tracked, but unrated, and StarTrack syncs ratings.
         /// </remarks>
         public async Task<IReadOnlyList<ExternalRating>> PullRatingsAsync(
             ProviderConnection conn,
@@ -170,11 +240,30 @@ namespace Jellyfin.Plugin.InternalRating.ExternalSync.Providers
             var baseUrl  = conn.BaseUrl?.TrimEnd('/');
             var apiToken = conn.ApiToken;
 
-            if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(apiToken))
-                return result;
+            if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(apiToken)) return result;
 
-            result.AddRange(await FetchTypeAsync(baseUrl, apiToken, "movie", "movie", ct).ConfigureAwait(false));
-            result.AddRange(await FetchTypeAsync(baseUrl, apiToken, "tv",    "show",  ct).ConfigureAwait(false));
+            foreach (var (type, mediaType) in new[] { ("movie", "movie"), ("tv", "show") })
+            {
+                foreach (var m in await FetchAllAsync(baseUrl, apiToken, type, ct).ConfigureAwait(false))
+                {
+                    if (!m.Score.HasValue || m.Score.Value <= 0) continue;   // tracked but unrated
+
+                    int? tmdb = null;
+                    if (string.Equals(m.Item?.Source, "tmdb", StringComparison.OrdinalIgnoreCase) &&
+                        int.TryParse(m.Item?.MediaId, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
+                        tmdb = parsed;
+
+                    result.Add(new ExternalRating(
+                        Imdb:      null,                 // the list API exposes only the tracked source's id
+                        Tmdb:      tmdb,
+                        Tvdb:      null,
+                        Title:     m.Item?.Title ?? string.Empty,
+                        Year:      null,                 // Yamtrack's item schema has no year
+                        MediaType: mediaType,
+                        Stars:     FromScore(m.Score.Value),
+                        RatedAt:   DateTime.UtcNow));    // the list API does not expose when it was rated
+                }
+            }
 
             return result;
         }
@@ -183,92 +272,134 @@ namespace Jellyfin.Plugin.InternalRating.ExternalSync.Providers
         // Private helpers
         // ------------------------------------------------------------------ //
 
-        /// <summary>
-        /// Fetch and map ratings for a single Yamtrack media type.
-        /// </summary>
-        private async Task<List<ExternalRating>> FetchTypeAsync(
-            string baseUrl,
-            string apiToken,
-            string yamtrackType,   // "movie" or "tv"
-            string mediaType,      // "movie" or "show"
-            CancellationToken ct)
+        /// <summary>The "source:media_id" of everything tracked under one media type.</summary>
+        private async Task<HashSet<string>> TrackedKeysAsync(
+            string baseUrl, string apiToken, string type, CancellationToken ct)
         {
-            var list = new List<ExternalRating>();
-            string url = $"{baseUrl}/api/v1/media/{yamtrackType}/";
-
-            using var req  = BuildRequest(HttpMethod.Get, url, apiToken, body: null);
-            using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
-            resp.EnsureSuccessStatusCode();
-
-            var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-
-            YamtrackListItem[]? items = null;
-            try
+            var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var m in await FetchAllAsync(baseUrl, apiToken, type, ct).ConfigureAwait(false))
             {
-                items = JsonSerializer.Deserialize<YamtrackListItem[]>(json);
+                var src = m.Item?.Source;
+                var mid = m.Item?.MediaId;
+                if (!string.IsNullOrEmpty(src) && !string.IsNullOrEmpty(mid))
+                    keys.Add(src + ":" + mid);
             }
-            catch (JsonException)
-            {
-                // Tolerant: unexpected response shape — return empty for this type
-                return list;
-            }
-
-            if (items == null) return list;
-
-            foreach (var item in items)
-            {
-                // Skip unrated items (null or zero score)
-                if (!item.Score.HasValue || item.Score.Value <= 0)
-                    continue;
-
-                // Resolve Tmdb id only when source is tmdb
-                int? tmdb = string.Equals(item.Source, "tmdb", StringComparison.OrdinalIgnoreCase)
-                    ? item.MediaId
-                    : null;
-
-                // VERIFY at smoke-test: title may be at item level or nested under "media"
-                string title = item.Media?.Title ?? string.Empty;
-                int?   year  = item.Media?.Year;
-
-                list.Add(new ExternalRating(
-                    Imdb:      null,               // Yamtrack list API does not expose imdb ids
-                    Tmdb:      tmdb,
-                    Tvdb:      null,
-                    Title:     title,
-                    Year:      year,
-                    MediaType: mediaType,
-                    Stars:     RatingScale.FromService10(item.Score.Value),
-                    RatedAt:   DateTime.UtcNow));  // VERIFY at smoke-test: Yamtrack may not expose rated_at
-            }
-
-            return list;
+            return keys;
         }
 
         /// <summary>
-        /// Map StarTrack media type to Yamtrack API path segment.
-        /// "movie" → "movie", everything else (show/episode) → "tv".
-        /// VERIFY at smoke-test: confirm "tv" is the correct Yamtrack path segment for shows.
+        /// Every page of one media type.
         /// </summary>
-        private static string ToYamtrackType(string mediaType) =>
-            mediaType == "movie" ? "movie" : "tv";
+        /// <remarks>
+        /// [#35] A body this cannot read is an error, not an empty library. The
+        /// version that swallowed a parse failure and returned an empty list
+        /// told the caller "the server has nothing", and the caller dutifully
+        /// created everything — every ten minutes. Failing loudly stops the
+        /// whole sync for this provider instead, which is the safe direction.
+        /// </remarks>
+        private async Task<List<YamtrackMedia>> FetchAllAsync(
+            string baseUrl, string apiToken, string type, CancellationToken ct)
+        {
+            var all = new List<YamtrackMedia>();
+            int offset = 0;
+
+            for (var page = 0; page < MaxPages; page++)
+            {
+                var url = $"{baseUrl}/api/v1/media/{type}/?limit={PageSize}&offset={offset}";
+
+                using var resp = await SendAsync(HttpMethod.Get, url, baseUrl, apiToken, body: null, ct).ConfigureAwait(false);
+                resp.EnsureSuccessStatusCode();
+                var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+
+                List<YamtrackMedia> rows;
+                string? next;
+                try
+                {
+                    var env = JsonSerializer.Deserialize<YamtrackPage>(json);
+                    if (env?.Results != null)
+                    {
+                        rows = env.Results;
+                        next = env.Pagination?.Next;
+                    }
+                    else
+                    {
+                        // A fork may answer with a bare array; accept that too.
+                        rows = JsonSerializer.Deserialize<List<YamtrackMedia>>(json) ?? new List<YamtrackMedia>();
+                        next = null;
+                    }
+                }
+                catch (JsonException ex)
+                {
+                    throw new InvalidOperationException(
+                        $"Yamtrack returned a response for {type} that StarTrack could not read. " +
+                        "Nothing was written. Check the server version and the API token.", ex);
+                }
+
+                all.AddRange(rows);
+
+                if (string.IsNullOrEmpty(next) || rows.Count == 0) break;
+                offset += rows.Count;
+            }
+
+            return all;
+        }
 
         /// <summary>
-        /// Build a Yamtrack request with DRF Token auth header.
-        /// GET requests pass null for <paramref name="body"/>.
+        /// Send a request, finding the auth scheme this server accepts the first
+        /// time and reusing it afterwards.
         /// </summary>
-        private static HttpRequestMessage BuildRequest(
-            HttpMethod method,
-            string url,
-            string apiToken,
-            string? body)
+        private async Task<HttpResponseMessage> SendAsync(
+            HttpMethod method, string url, string baseUrl, string apiToken, string? body, CancellationToken ct)
+        {
+            if (_authScheme.TryGetValue(baseUrl, out var known))
+            {
+                var r = await SendOnceAsync(method, url, known, apiToken, body, ct).ConfigureAwait(false);
+                if (r.StatusCode != HttpStatusCode.Unauthorized && r.StatusCode != HttpStatusCode.Forbidden) return r;
+                r.Dispose();                                   // the token or the scheme changed; find it again
+                _authScheme.TryRemove(baseUrl, out _);
+            }
+
+            HttpResponseMessage? last = null;
+            foreach (var scheme in AuthSchemes)
+            {
+                last?.Dispose();
+                last = await SendOnceAsync(method, url, scheme, apiToken, body, ct).ConfigureAwait(false);
+                if (last.StatusCode == HttpStatusCode.Unauthorized || last.StatusCode == HttpStatusCode.Forbidden) continue;
+                _authScheme[baseUrl] = scheme;
+                return last;
+            }
+            return last!;                                      // all refused: hand back the last answer
+        }
+
+        private Task<HttpResponseMessage> SendOnceAsync(
+            HttpMethod method, string url, string scheme, string apiToken, string? body, CancellationToken ct)
         {
             var req = new HttpRequestMessage(method, url);
-            req.Headers.Authorization = new AuthenticationHeaderValue("Token", apiToken);
+
+            if (string.Equals(scheme, "X-API-Key", StringComparison.OrdinalIgnoreCase))
+                req.Headers.TryAddWithoutValidation("X-API-Key", apiToken);
+            else
+                req.Headers.Authorization = new AuthenticationHeaderValue(scheme, apiToken);
 
             if (body != null)
                 req.Content = new StringContent(body, Encoding.UTF8, "application/json");
 
-            return req;
+            return _http.SendAsync(req, ct);
         }
+
+        /// <summary>
+        /// StarTrack's half-stars as a Yamtrack score. Yamtrack's score is a
+        /// double and its own examples use halves (8.5), so 3.5 stars is 7 and
+        /// nothing is rounded away.
+        /// </summary>
+        internal static double ToScore(double stars) => Math.Clamp(stars * 2, 0.5, 10);
+
+        /// <summary>The reverse, snapped to the nearest half-star StarTrack can hold.</summary>
+        internal static double FromScore(double score)
+            => Math.Clamp(Math.Round(score / 2 * 2, MidpointRounding.AwayFromZero) / 2, 0.5, 5);
+
+        /// <summary>"movie" → "movie"; shows and episodes → "tv".</summary>
+        private static string ToYamtrackType(string mediaType) =>
+            mediaType == "movie" ? "movie" : "tv";
     }
 }

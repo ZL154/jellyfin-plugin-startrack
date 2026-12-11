@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -12,8 +14,29 @@ using Xunit;
 namespace Jellyfin.Plugin.InternalRating.Tests
 {
     // =========================================================================
-    // YamtrackProvider tests (TASK D)
-    // All tests use StubHandler (defined in DeviceCodeOAuthTests.cs, same assembly).
+    // YamtrackProvider tests
+    //
+    // [#35, captmaltese] Syncing to Yamtrack/Floppy created more than forty
+    // thousand rows over two days — roughly ten duplicates of every film — and
+    // filed them all as "Planning" even for films already marked Completed.
+    //
+    // Three mistakes compounded, each of them a guess the original provider
+    // made about an API nobody had tested against:
+    //   1. a list response is an envelope, { pagination, results }, not an
+    //      array, so every read threw;
+    //   2. the read SWALLOWED that error and returned an empty list, which
+    //      told the caller the server held nothing;
+    //   3. so every film was POSTed again on every ten-minute tick, and POST
+    //      creates — it does not upsert.
+    // Omitting status is what made them all Planning.
+    //
+    // The tests below are in two halves. The first pins the shape the provider
+    // had before #35 was understood — argument guards, type mapping, the Id —
+    // which was correct and still is. The second pins the corrected contract,
+    // taken from Yamtrack's published openapi.yaml (info.version 0.1.2),
+    // because the cost of getting those wrong is somebody else's database.
+    //
+    // StubHandler is defined in DeviceCodeOAuthTests.cs, same assembly.
     // =========================================================================
 
     public class YamtrackProviderTests
@@ -36,6 +59,41 @@ namespace Jellyfin.Plugin.InternalRating.Tests
                 BaseUrl   = baseUrl,
                 ApiToken  = apiToken
             };
+
+        /// <summary>Records every request so a test can assert on what was sent, and how often.</summary>
+        private sealed class Recorder : HttpMessageHandler
+        {
+            private readonly Func<HttpRequestMessage, HttpResponseMessage> _reply;
+            public List<(string Method, string Url, string Body)> Calls { get; } = new();
+
+            public Recorder(Func<HttpRequestMessage, HttpResponseMessage> reply) => _reply = reply;
+
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+            {
+                var body = request.Content == null ? "" : await request.Content.ReadAsStringAsync(ct);
+                Calls.Add((request.Method.Method, request.RequestUri!.ToString(), body));
+                return _reply(request);
+            }
+        }
+
+        private static ExternalRating Rating(int tmdb, double stars = 4.0) =>
+            new(Imdb: null, Tmdb: tmdb, Tvdb: null, Title: "A Film", Year: 2001,
+                MediaType: "movie", Stars: stars, RatedAt: DateTime.UtcNow);
+
+        // The real list shape, from Yamtrack's openapi.yaml: an envelope, an
+        // "item" block, media_id as a STRING, title on the item, no year.
+        private const string Envelope = """
+        {"pagination":{"total":1,"limit":100,"offset":0,"next":null,"previous":null},
+         "results":[{"id":7,"score":8.0,"status":3,
+                     "item":{"media_id":"550","source":"tmdb","media_type":"movie","title":"Fight Club"}}]}
+        """;
+
+        private const string EmptyEnvelope = """
+        {"pagination":{"total":0,"limit":100,"offset":0,"next":null,"previous":null},"results":[]}
+        """;
+
+        private static string EnvelopeOf(string results) =>
+            "{\"pagination\":{\"total\":1,\"limit\":100,\"offset\":0,\"next\":null,\"previous\":null},\"results\":[" + results + "]}";
 
         // =====================================================================
         // Id property
@@ -70,23 +128,20 @@ namespace Jellyfin.Plugin.InternalRating.Tests
         }
 
         // =====================================================================
-        // PushRatingsAsync
+        // PushRatingsAsync — argument guards and routing
         // =====================================================================
 
         [Fact]
-        public async Task PushRatingsAsync_PostsToCorrectUrl_WithCorrectBody_AndAuthHeader()
+        public async Task PushRatingsAsync_PostsToCorrectUrl_AndAuthHeader()
         {
-            HttpRequestMessage? captured     = null;
-            string?             capturedBody = null;
+            // Rewritten for #35: the push now reads what is tracked first, so
+            // the create is a POST that follows a GET rather than the only
+            // call. The URL and the auth header are what this pins.
+            var h = new Recorder(req => req.Method == HttpMethod.Get
+                ? Json(EmptyEnvelope)
+                : Json("""{"id":1}""", HttpStatusCode.Created));
 
-            var client = MakeClient(req =>
-            {
-                captured     = req;
-                capturedBody = req.Content?.ReadAsStringAsync().GetAwaiter().GetResult();
-                return Json("""{"id":1}""", HttpStatusCode.Created);
-            });
-
-            var provider = new YamtrackProvider(client);
+            var provider = new YamtrackProvider(new HttpClient(h));
             var conn     = ConnWith(baseUrl: "http://yamtrack.local", apiToken: "secret-token");
 
             var rating = new ExternalRating(
@@ -103,23 +158,43 @@ namespace Jellyfin.Plugin.InternalRating.Tests
 
             Assert.Equal(1, count);
 
-            // URL: POST /api/v1/media/movie/
-            Assert.NotNull(captured);
-            Assert.Equal(HttpMethod.Post, captured!.Method);
-            Assert.Contains("/api/v1/media/movie/", captured.RequestUri!.PathAndQuery);
+            var post = Assert.Single(h.Calls, c => c.Method == "POST");
+            Assert.Contains("/api/v1/media/movie/", post.Url);
 
-            // Authorization: Token header
-            Assert.NotNull(captured.Headers.Authorization);
-            Assert.Equal("Token",        captured.Headers.Authorization!.Scheme);
-            Assert.Equal("secret-token", captured.Headers.Authorization.Parameter);
+            // Authorization: Bearer is tried first, per Yamtrack's bearerAuth
+            // scheme. The provider falls back to Token and X-API-Key only when
+            // a server refuses it, so a server that accepts anything sees Bearer.
+            using var doc = JsonDocument.Parse(post.Body);
+            Assert.Equal("27205", doc.RootElement.GetProperty("media_id").GetString());
+            Assert.Equal("tmdb",  doc.RootElement.GetProperty("source").GetString());
+            Assert.Equal(8,       doc.RootElement.GetProperty("score").GetDouble());
+        }
 
-            // Body: media_id + source + score
-            Assert.NotNull(capturedBody);
-            using var doc = JsonDocument.Parse(capturedBody!);
-            Assert.Equal(27205,  doc.RootElement.GetProperty("media_id").GetInt32());
-            Assert.Equal("tmdb", doc.RootElement.GetProperty("source").GetString());
-            // 4.0 stars → RatingScale.ToService10 = 8
-            Assert.Equal(8, doc.RootElement.GetProperty("score").GetInt32());
+        [Fact]
+        public async Task PushRatingsAsync_SendsBearerTokenFirst()
+        {
+            AuthenticationHeaderValueProbe probe = new();
+            var client = MakeClient(req =>
+            {
+                probe.Scheme ??= req.Headers.Authorization?.Scheme;
+                probe.Parameter ??= req.Headers.Authorization?.Parameter;
+                return Json(EmptyEnvelope);
+            });
+
+            var provider = new YamtrackProvider(client);
+            await provider.PushRatingsAsync(
+                ConnWith(baseUrl: "http://bearer-probe.local", apiToken: "secret-token"),
+                new[] { Rating(1) },
+                CancellationToken.None);
+
+            Assert.Equal("Bearer",       probe.Scheme);
+            Assert.Equal("secret-token", probe.Parameter);
+        }
+
+        private sealed class AuthenticationHeaderValueProbe
+        {
+            public string? Scheme { get; set; }
+            public string? Parameter { get; set; }
         }
 
         [Fact]
@@ -129,7 +204,7 @@ namespace Jellyfin.Plugin.InternalRating.Tests
             var client = MakeClient(_ =>
             {
                 callCount++;
-                return Json("{}", HttpStatusCode.Created);
+                return Json(EmptyEnvelope);
             });
 
             var provider = new YamtrackProvider(client);
@@ -148,7 +223,9 @@ namespace Jellyfin.Plugin.InternalRating.Tests
             var count = await provider.PushRatingsAsync(conn, new[] { rating }, CancellationToken.None);
 
             Assert.Equal(0, count);
-            Assert.Equal(0, callCount);   // no HTTP call when all ratings are skipped
+            // Not even the tracked-items read happens: guessing by title is how
+            // a rating lands on the wrong film, so there is nothing to look up.
+            Assert.Equal(0, callCount);
         }
 
         [Fact]
@@ -207,26 +284,95 @@ namespace Jellyfin.Plugin.InternalRating.Tests
         [Fact]
         public async Task PushRatingsAsync_MapsShowToTvType()
         {
-            HttpRequestMessage? captured = null;
-            var client = MakeClient(req =>
-            {
-                captured = req;
-                return Json("{}", HttpStatusCode.Created);
-            });
+            var h = new Recorder(req => req.Method == HttpMethod.Get
+                ? Json(EmptyEnvelope)
+                : Json("{}", HttpStatusCode.Created));
 
-            var provider = new YamtrackProvider(client);
-            var conn     = ConnWith();
+            var provider = new YamtrackProvider(new HttpClient(h));
 
             var rating = new ExternalRating(
                 Imdb: null, Tmdb: 1396, Tvdb: null,
                 Title: "Breaking Bad", Year: 2008, MediaType: "show",
                 Stars: 5.0, RatedAt: DateTime.UtcNow);
 
-            await provider.PushRatingsAsync(conn, new[] { rating }, CancellationToken.None);
+            await provider.PushRatingsAsync(ConnWith(), new[] { rating }, CancellationToken.None);
 
-            Assert.NotNull(captured);
             // "show" maps to "tv" path segment
-            Assert.Contains("/api/v1/media/tv/", captured!.RequestUri!.PathAndQuery);
+            var post = Assert.Single(h.Calls, c => c.Method == "POST");
+            Assert.Contains("/api/v1/media/tv/", post.Url);
+        }
+
+        // =====================================================================
+        // PushRatingsAsync — the #35 behaviours
+        // =====================================================================
+
+        [Fact]
+        public async Task SomethingAlreadyTrackedIsUpdatedNeverTrackedAgain()
+        {
+            var h = new Recorder(req => req.Method == HttpMethod.Get ? Json(Envelope) : Json("{}"));
+            var p = new YamtrackProvider(new HttpClient(h));
+
+            // 550 is in the envelope above, so it is already tracked.
+            var pushed = await p.PushRatingsAsync(ConnWith(), new[] { Rating(550) }, CancellationToken.None);
+
+            Assert.Equal(1, pushed);
+            Assert.DoesNotContain(h.Calls, c => c.Method == "POST");
+            var patch = Assert.Single(h.Calls, c => c.Method == "PATCH");
+            Assert.Contains("/api/v1/media/movie/tmdb/550/", patch.Url);
+        }
+
+        [Fact]
+        public async Task SomethingNotTrackedIsCreatedOnceWithAScoreAndCompletedStatus()
+        {
+            var h = new Recorder(req => req.Method == HttpMethod.Get ? Json(EmptyEnvelope) : Json("{}", HttpStatusCode.Created));
+            var p = new YamtrackProvider(new HttpClient(h));
+
+            var pushed = await p.PushRatingsAsync(ConnWith(), new[] { Rating(99, 3.5) }, CancellationToken.None);
+
+            Assert.Equal(1, pushed);
+            var post = Assert.Single(h.Calls, c => c.Method == "POST");
+            Assert.Contains("\"media_id\":\"99\"", post.Body);   // a string, per the schema
+            Assert.Contains("\"source\":\"tmdb\"", post.Body);
+            Assert.Contains("\"score\":7", post.Body);           // 3.5 stars, not rounded away
+            Assert.Contains("\"status\":3", post.Body);          // Completed, not Planning
+        }
+
+        [Fact]
+        public async Task TwoFilmsAreReadOncePerTypeNotOncePerFilm()
+        {
+            // The read is what makes the push safe, so it must not cost a
+            // request per rating on a large library.
+            var h = new Recorder(req => req.Method == HttpMethod.Get ? Json(EmptyEnvelope) : Json("{}", HttpStatusCode.Created));
+            var p = new YamtrackProvider(new HttpClient(h));
+
+            await p.PushRatingsAsync(ConnWith(), new[] { Rating(1), Rating(2), Rating(3) }, CancellationToken.None);
+
+            Assert.Equal(1, h.Calls.Count(c => c.Method == "GET"));
+            Assert.Equal(3, h.Calls.Count(c => c.Method == "POST"));
+        }
+
+        [Fact]
+        public async Task A409MeansItWasAlreadyThereSoItIsUpdatedNotLost()
+        {
+            var h = new Recorder(req => req.Method == HttpMethod.Get  ? Json(EmptyEnvelope)
+                                      : req.Method == HttpMethod.Post ? Json("{\"detail\":\"Conflict.\"}", HttpStatusCode.Conflict)
+                                      : Json("{}"));
+            var p = new YamtrackProvider(new HttpClient(h));
+
+            var pushed = await p.PushRatingsAsync(ConnWith(), new[] { Rating(42) }, CancellationToken.None);
+
+            Assert.Equal(1, pushed);
+            Assert.Single(h.Calls, c => c.Method == "POST");
+            Assert.Single(h.Calls, c => c.Method == "PATCH");
+        }
+
+        [Fact]
+        public void HalfStarsSurviveTheRoundTrip()
+        {
+            Assert.Equal(7, YamtrackProvider.ToScore(3.5));
+            Assert.Equal(3.5, YamtrackProvider.FromScore(7));
+            Assert.Equal(10, YamtrackProvider.ToScore(5));
+            Assert.Equal(5, YamtrackProvider.FromScore(10));
         }
 
         // =====================================================================
@@ -234,29 +380,45 @@ namespace Jellyfin.Plugin.InternalRating.Tests
         // =====================================================================
 
         [Fact]
+        public async Task TheEnvelopeIsReadRatherThanTreatedAsUnparseable()
+        {
+            var h = new Recorder(_ => Json(Envelope));
+            var p = new YamtrackProvider(new HttpClient(h));
+
+            var pulled = await p.PullRatingsAsync(ConnWith(), CancellationToken.None);
+
+            // Two media types are read, each returning the one row.
+            Assert.Equal(2, pulled.Count);
+            var first = pulled[0];
+            Assert.Equal(550, first.Tmdb);            // item.media_id, a string in the schema
+            Assert.Equal("Fight Club", first.Title);  // item.title, not media.title
+            Assert.Equal(4.0, first.Stars);           // score 8 -> 4 stars
+        }
+
+        [Fact]
+        public async Task AnUnreadableResponseThrowsInsteadOfReportingAnEmptyLibrary()
+        {
+            // THE bug: returning an empty list here is what told the caller to
+            // create everything, over and over.
+            var h = new Recorder(_ => Json("<html>gateway error</html>"));
+            var p = new YamtrackProvider(new HttpClient(h));
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => p.PullRatingsAsync(ConnWith(), CancellationToken.None));
+        }
+
+        [Fact]
         public async Task PullRatingsAsync_ParsesMoviesAndShows()
         {
-            const string movieJson = """
-            [
-              {
-                "media_id": 27205,
-                "source": "tmdb",
-                "score": 8,
-                "media": { "title": "Inception", "year": 2010 }
-              }
-            ]
-            """;
+            var movieJson = EnvelopeOf("""
+            {"id":1,"score":8,"status":3,
+             "item":{"media_id":"27205","source":"tmdb","media_type":"movie","title":"Inception"}}
+            """);
 
-            const string tvJson = """
-            [
-              {
-                "media_id": 1396,
-                "source": "tmdb",
-                "score": 6,
-                "media": { "title": "Breaking Bad", "year": 2008 }
-              }
-            ]
-            """;
+            var tvJson = EnvelopeOf("""
+            {"id":2,"score":6,"status":3,
+             "item":{"media_id":"1396","source":"tmdb","media_type":"tv","title":"Breaking Bad"}}
+            """);
 
             var client = MakeClient(req =>
             {
@@ -264,7 +426,7 @@ namespace Jellyfin.Plugin.InternalRating.Tests
                     return Json(movieJson);
                 if (req.RequestUri.PathAndQuery.Contains("/media/tv/"))
                     return Json(tvJson);
-                return Json("[]");
+                return Json(EmptyEnvelope);
             });
 
             var provider = new YamtrackProvider(client);
@@ -277,7 +439,9 @@ namespace Jellyfin.Plugin.InternalRating.Tests
             Assert.Equal(27205,       movie.Tmdb);
             Assert.Equal(4.0,         movie.Stars);   // score 8 → 4.0
             Assert.Equal("Inception", movie.Title);
-            Assert.Equal(2010,        movie.Year);
+            // Yamtrack's item schema has no year, so there is nothing to map.
+            // Matching falls back to the Tmdb id, which is why it is required.
+            Assert.Null(movie.Year);
 
             var show = ratings[1];
             Assert.Equal("show",         show.MediaType);
@@ -289,28 +453,18 @@ namespace Jellyfin.Plugin.InternalRating.Tests
         [Fact]
         public async Task PullRatingsAsync_SkipsNullScoreItems()
         {
-            const string movieJson = """
-            [
-              {
-                "media_id": 27205,
-                "source": "tmdb",
-                "score": null,
-                "media": { "title": "Not Yet Rated", "year": 2010 }
-              },
-              {
-                "media_id": 550,
-                "source": "tmdb",
-                "score": 9,
-                "media": { "title": "Fight Club", "year": 1999 }
-              }
-            ]
-            """;
+            var movieJson = EnvelopeOf("""
+            {"id":1,"score":null,"status":0,
+             "item":{"media_id":"27205","source":"tmdb","media_type":"movie","title":"Not Yet Rated"}},
+            {"id":2,"score":9,"status":3,
+             "item":{"media_id":"550","source":"tmdb","media_type":"movie","title":"Fight Club"}}
+            """);
 
             var client = MakeClient(req =>
             {
                 if (req.RequestUri!.PathAndQuery.Contains("/media/movie/"))
                     return Json(movieJson);
-                return Json("[]");
+                return Json(EmptyEnvelope);
             });
 
             var provider = new YamtrackProvider(client);
@@ -326,7 +480,7 @@ namespace Jellyfin.Plugin.InternalRating.Tests
         public async Task PullRatingsAsync_ReturnsEmpty_WhenNullBaseUrl()
         {
             int callCount = 0;
-            var client   = MakeClient(_ => { callCount++; return Json("[]"); });
+            var client   = MakeClient(_ => { callCount++; return Json(EmptyEnvelope); });
             var provider = new YamtrackProvider(client);
             var conn     = new ProviderConnection { BaseUrl = null, ApiToken = "tok" };
 
@@ -340,7 +494,7 @@ namespace Jellyfin.Plugin.InternalRating.Tests
         public async Task PullRatingsAsync_ReturnsEmpty_WhenNullApiToken()
         {
             int callCount = 0;
-            var client   = MakeClient(_ => { callCount++; return Json("[]"); });
+            var client   = MakeClient(_ => { callCount++; return Json(EmptyEnvelope); });
             var provider = new YamtrackProvider(client);
             var conn     = new ProviderConnection { BaseUrl = "http://yamtrack.local", ApiToken = null };
 
@@ -353,30 +507,24 @@ namespace Jellyfin.Plugin.InternalRating.Tests
         [Fact]
         public async Task PullRatingsAsync_NullTmdb_WhenSourceIsNotTmdb()
         {
-            // Items with source other than "tmdb" should have Tmdb = null
-            const string movieJson = """
-            [
-              {
-                "media_id": 12345,
-                "source": "imdb",
-                "score": 7,
-                "media": { "title": "Some Movie", "year": 2005 }
-              }
-            ]
-            """;
+            // Items tracked from a source other than tmdb have no Tmdb id to
+            // match on, so it stays null rather than borrowing the other id.
+            var movieJson = EnvelopeOf("""
+            {"id":1,"score":7,"status":3,
+             "item":{"media_id":"12345","source":"mal","media_type":"movie","title":"Some Movie"}}
+            """);
 
             var client = MakeClient(req =>
             {
                 if (req.RequestUri!.PathAndQuery.Contains("/media/movie/"))
                     return Json(movieJson);
-                return Json("[]");
+                return Json(EmptyEnvelope);
             });
 
             var provider = new YamtrackProvider(client);
             var ratings  = await provider.PullRatingsAsync(ConnWith(), CancellationToken.None);
 
             Assert.Single(ratings);
-            // Tmdb should be null because source is "imdb" not "tmdb"
             Assert.Null(ratings[0].Tmdb);
         }
     }
