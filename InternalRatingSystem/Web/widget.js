@@ -8834,52 +8834,149 @@
     // is rated, show a quick rating prompt if they haven't already rated it.
 
     var _lastPlayedId = null, _wasPlaying = false, _ppTick = 0;
+
+    // [#34, autolusi] Ids already prompted for in this page session, so a
+    // detector that flaps cannot ask about the same episode twice.
+    var _ppPrompted = Object.create(null);
+
+    // [#34] The candidate successor item and how many consecutive observations
+    // have reported it. A change of item has to hold before we believe it.
+    var _ppNextId = null, _ppNextSeen = 0;
+
     function startPostPlaybackPopup() {
         if (!_STARTRACK_CONFIG.postPlaybackRatingPopup) return;
 
-        // Detection runs at 1s intervals and tracks two signals so we don't
-        // miss the playback->stopped transition:
-        //   (a) playerActive — current frame has player chrome OR a <video>
-        //       element regardless of whether it's currently paused. This is
-        //       sticky-true throughout the session, including pauses, scrubs,
-        //       and the credits.
-        //   (b) playerWasActive — last frame's value of playerActive.
-        // We fire on the falling edge (active -> inactive) — i.e. the user
-        // closed the player. Item id is captured the first time we see the
-        // player so we still know which film to ask about even if the URL has
-        // already changed by the time we detect the close.
+        // Detection runs at 1s intervals. Two things end an item:
+        //
+        //   (a) the player closing — isPlayerLikelyActive() goes true -> false.
+        //   (b) the item CHANGING while the player stays active, which is what
+        //       happens on every autoplayed episode.
+        //
+        // (b) is the #34 follow-up. A binge never produces (a): episode A is
+        // replaced by episode B inside the same player, so the falling edge
+        // never arrived and nothing was ever asked about A. Worse,
+        // _lastPlayedId had already been overwritten with B, so closing the
+        // player part-way through B asked about B — the episode he had not
+        // finished — instead of A, the one he had.
         setInterval(function () {
             try {
                 var active = isPlayerLikelyActive();
                 if (active) {
-                    var id = currentPlayingId();
-                    if (id) _lastPlayedId = id;
-                    // [#21] Refresh from /Sessions while playing, so the id is
-                    // already known by the time the player closes. Throttled to
-                    // every 5th tick — the answer only changes when playback
-                    // changes, and this runs for the whole film.
+                    // [#21] Ask the server what is playing. Throttled to every
+                    // 5th tick — the answer only changes when playback does,
+                    // and this runs for the length of the film.
                     _ppTick = (_ppTick + 1) % 5;
                     if (!_lastPlayedId || _ppTick === 0) {
                         refreshNowPlayingFromSessions().then(function (sid) {
-                            if (sid) _lastPlayedId = sid;
+                            if (sid) _observePlaying(sid);
                         });
+                    }
+                    // /Sessions is authoritative for what is playing. The URL
+                    // is only a bootstrap for the first tick, before the server
+                    // has answered: during an autoplay transition the two
+                    // disagree for a moment, and feeding both into the item
+                    // change detector would make it oscillate.
+                    if (!_lastSessionNowPlaying) {
+                        var id = currentPlayingId();
+                        if (id) _observePlaying(id);
                     }
                     _wasPlaying = true;
                     return;
                 }
                 if (_wasPlaying && _lastPlayedId) {
                     _wasPlaying = false;
-                    var pid = _lastPlayedId; _lastPlayedId = null;
-                    if (_userPrefs().hidePostPlayback) return;
-                    apiGet(pid).then(function (d) {
-                        var uid = getUserId();
-                        var mine = (d && d.userRatings || []).find(function (u) { return u.userId === uid; });
-                        if (mine) return; // already rated
-                        showPostPlaybackPrompt(pid);
-                    }).catch(function () {});
+                    var pid = _lastPlayedId;
+                    _lastPlayedId = null;
+                    _ppNextId = null;
+                    _ppNextSeen = 0;
+                    // The cached NowPlayingItem is stale the moment the player
+                    // is gone; leaving it set would block the URL bootstrap on
+                    // the next playback.
+                    _lastSessionNowPlaying = null;
+                    _maybePromptFor(pid, false);
                 }
             } catch (e) {}
         }, 1000);
+    }
+
+    // [#34] One observation of what is playing now. While the player stays
+    // active, a NEW id means the previous item finished.
+    //
+    // The change has to be seen twice before we act on it. At every transition
+    // the URL and /Sessions briefly disagree, and acting on the first
+    // disagreement would prompt about whichever source lost the race — which
+    // is the same class of mistake as #21, where a stale lookup offered the
+    // Movies library to rate instead of the film.
+    function _observePlaying(id) {
+        if (!id) return;
+
+        if (!_lastPlayedId) {                 // first item of this player session
+            _lastPlayedId = id;
+            _ppNextId = null;
+            _ppNextSeen = 0;
+            return;
+        }
+        if (id === _lastPlayedId) {           // still the same thing
+            _ppNextId = null;
+            _ppNextSeen = 0;
+            return;
+        }
+        if (id !== _ppNextId) {               // first sighting of a successor
+            _ppNextId = id;
+            _ppNextSeen = 1;
+            return;
+        }
+        if (++_ppNextSeen < 2) return;        // not yet convinced
+
+        var finished = _lastPlayedId;
+        _lastPlayedId = id;
+        _ppNextId = null;
+        _ppNextSeen = 0;
+        // The player is still up and the next episode is already running, so
+        // the prompt must not take the remote's focus away from it.
+        _maybePromptFor(finished, true);
+    }
+
+    // Ask about one item, at most once per page session, and never if it is
+    // already rated or the user has turned the prompt off for themselves.
+    function _maybePromptFor(itemId, playerStillActive) {
+        if (!itemId || _ppPrompted[itemId]) return;
+        if (_userPrefs().hidePostPlayback) return;
+        apiGet(itemId).then(function (d) {
+            var uid = getUserId();
+            var mine = (d && d.userRatings || []).find(function (u) { return u.userId === uid; });
+            if (mine) return;                 // already rated
+            // [#34] Name the item. Asking "rate this?" over the episode that is
+            // already playing is ambiguous otherwise, which is half of what he
+            // reported: he could not tell which episode he was being asked about.
+            _ppItemLabel(itemId).then(function (label) {
+                // Marked only when a prompt really went up. Bailing out
+                // because an older prompt is still on screen must not count
+                // as having asked, or that episode is silently skipped.
+                if (showPostPlaybackPrompt(itemId, label, playerStillActive)) {
+                    _ppPrompted[itemId] = true;
+                }
+            });
+        }).catch(function () {});
+    }
+
+    // Best-effort "Series - S01E02 - Title", or just the title, or null.
+    function _ppItemLabel(itemId) {
+        var auth = getAuth(), uid = getUserId();
+        if (!auth || !uid) return Promise.resolve(null);
+        return fetch(_ST_BASE + '/Users/' + uid + '/Items/' + itemId, { headers: { Authorization: auth } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (it) {
+                if (!it || !it.Name) return null;
+                if (it.Type !== 'Episode') return it.Name;
+                var code = '';
+                if (it.ParentIndexNumber != null && it.IndexNumber != null) {
+                    code = 'S' + String(it.ParentIndexNumber).padStart(2, '0') +
+                           'E' + String(it.IndexNumber).padStart(2, '0') + ' ';
+                }
+                return (it.SeriesName ? it.SeriesName + ' - ' : '') + code + it.Name;
+            })
+            .catch(function () { return null; });
     }
 
     // Sticky "is the player chrome up at all?" — true while a <video> exists
@@ -8973,14 +9070,20 @@
             .catch(function () { return null; });
     }
 
-    function showPostPlaybackPrompt(itemId) {
-        if (document.getElementById('ir-pp-prompt')) return;
+    /// Shows the rating toast. Returns true if it was put on screen.
+    /// [#34] `label` names the item, because during a binge the prompt is
+    /// about the episode that just finished while the next one is already
+    /// playing. `playerStillActive` suppresses the TV focus grab for the same
+    /// reason: stealing the remote mid-episode is worse than no prompt.
+    function showPostPlaybackPrompt(itemId, label, playerStillActive) {
+        if (document.getElementById('ir-pp-prompt')) return false;
         var prompt = document.createElement('div');
         prompt.id = 'ir-pp-prompt';
         prompt.style.cssText = 'position:fixed;bottom:24px;right:24px;z-index:2147483646;background:#1a1c23;color:#fff;padding:14px 18px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.5);font-family:inherit;max-width:360px;border:1px solid rgba(244,196,48,.3)';
         prompt.innerHTML =
             '<div style="font-weight:600;margin-bottom:8px;color:#f4c430">' + esc(tr('ui.pill.rate_label')) + '?</div>' +
-            '<div style="margin-bottom:10px;opacity:.85;font-size:.9em">' + esc(tr('widget.your_rating_legacy') || 'Your rating:') + '</div>' +
+            '<div style="margin-bottom:10px;opacity:.85;font-size:.9em">' +
+                esc(label || tr('widget.your_rating_legacy') || 'Your rating:') + '</div>' +
             '<div class="ir-pp-stars" style="display:flex;gap:4px;margin-bottom:10px;cursor:pointer;font-size:1.5em">' +
                 '<span data-v="1" tabindex="0" role="button" class="focusable ir-pp-star">\u2606</span><span data-v="2" tabindex="0" role="button" class="focusable ir-pp-star">\u2606</span><span data-v="3" tabindex="0" role="button" class="focusable ir-pp-star">\u2606</span><span data-v="4" tabindex="0" role="button" class="focusable ir-pp-star">\u2606</span><span data-v="5" tabindex="0" role="button" class="focusable ir-pp-star">\u2606</span>' +
             '</div>' +
@@ -9003,7 +9106,9 @@
         });
         // [v1.6.2] (#8, locksoft) On TV, move focus into the popup so the remote
         // lands on the stars \u2014 previously the popup was unreachable by D-pad.
-        if (_ST_IS_TV && stars[0]) { try { setTimeout(function () { stars[0].focus(); }, 60); } catch (e) {} }
+        if (_ST_IS_TV && stars[0] && !playerStillActive) {
+            try { setTimeout(function () { stars[0].focus(); }, 60); } catch (e) {}
+        }
         prompt.querySelector('.ir-pp-later').addEventListener('click', function () { prompt.remove(); });
         prompt.querySelector('.ir-pp-save').addEventListener('click', function () {
             if (!selected) { prompt.remove(); return; }
@@ -9016,6 +9121,7 @@
             }).finally(function () { prompt.remove(); });
         });
         setTimeout(function () { if (prompt.parentNode) prompt.remove(); }, 30000);
+        return true;
     }
 
     // ── User Preferences dialog ─────────────────────────────────────
