@@ -90,11 +90,35 @@ namespace Jellyfin.Plugin.InternalRating.ExternalSync
 
             return MapToExternalRating(
                 item.ProviderIds,
-                item.Name ?? string.Empty,
+                PreferredTitle(item),
                 item.ProductionYear,
                 mediaType,
                 stars,
                 ratedAt);
+        }
+
+        /// <summary>
+        /// The title to send to an external service: Jellyfin's OriginalTitle
+        /// when it has one, otherwise Name.
+        /// </summary>
+        /// <remarks>
+        /// [#36, freakens] Name is the LOCALIZED display title. On a Spanish
+        /// library The Shawshank Redemption is "Cadena perpetua", which matches
+        /// nothing on Letterboxd, Trakt or Simkl — while films that happen to
+        /// keep their English title synced fine, so the failure looked random.
+        ///
+        /// OriginalTitle is the title in the film's own language, which is what
+        /// these services index under, so it is the better of the two. It is not
+        /// perfect: for a film whose original language is not English it is the
+        /// native title ("Shichinin no samurai"), where Letterboxd's canonical
+        /// name is the English one. That is why the TMDb id leads the CSV and
+        /// the id match is tried first everywhere — the title is the fallback,
+        /// and this makes the fallback right far more often than Name did.
+        /// </remarks>
+        internal static string PreferredTitle(BaseItem item)
+        {
+            if (!string.IsNullOrWhiteSpace(item.OriginalTitle)) return item.OriginalTitle;
+            return item.Name ?? string.Empty;
         }
 
         /// <summary>
@@ -185,7 +209,11 @@ namespace Jellyfin.Plugin.InternalRating.ExternalSync
                 {
                     if (item == null || string.IsNullOrEmpty(item.Name))
                         continue;
-                    if (!string.Equals(NormalizeTitle(item.Name), normTarget, StringComparison.OrdinalIgnoreCase))
+                    // [#36] The remote knows the film by its original title and
+                    // the library may know it by a localized one, so compare
+                    // against both. Without this, a pull into a Spanish library
+                    // matched nothing it had translated.
+                    if (!TitleMatches(item, normTarget))
                         continue;
 
                     // Prefer year match; accept any match as a fallback.
@@ -243,6 +271,22 @@ namespace Jellyfin.Plugin.InternalRating.ExternalSync
             }
 
             return new ExternalRating(imdb, tmdb, tvdb, name, year, mediaType, stars, ratedAt);
+        }
+
+        /// <summary>
+        /// Whether either of a library item's titles normalises to the target.
+        /// </summary>
+        /// <remarks>
+        /// [#36] Checking Name alone means a library whose metadata language is
+        /// not English cannot be matched by anything a remote service reports.
+        /// </remarks>
+        internal static bool TitleMatches(BaseItem item, string normTarget)
+        {
+            if (string.IsNullOrEmpty(normTarget)) return false;
+            if (string.Equals(NormalizeTitle(item.Name), normTarget, StringComparison.OrdinalIgnoreCase))
+                return true;
+            return !string.IsNullOrWhiteSpace(item.OriginalTitle)
+                && string.Equals(NormalizeTitle(item.OriginalTitle), normTarget, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>

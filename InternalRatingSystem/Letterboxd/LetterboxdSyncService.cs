@@ -1781,6 +1781,25 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
 
             private readonly ILogger _logger;
 
+            /// <summary>Files a movie under one normalised title.</summary>
+            /// <remarks>
+            /// Deliberately does NOT de-duplicate by item. BaseItem equality is
+            /// by Id, and two distinct library items can both carry Guid.Empty
+            /// (nothing has saved them yet), which made a Contains() check here
+            /// drop the 2021 Dune because the 1984 one looked like the same
+            /// object. The caller already avoids filing an item under the same
+            /// key twice, which is the only case that could arise.
+            /// </remarks>
+            private void Index(string norm, BaseItem m)
+            {
+                if (!_byTitle.TryGetValue(norm, out var list))
+                {
+                    list = new List<BaseItem>();
+                    _byTitle[norm] = list;
+                }
+                list.Add(m);
+            }
+
             public int TotalMovies { get; }
             public int UniqueNormalizedTitles => _byTitle.Count;
 
@@ -1794,12 +1813,24 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
                     if (m == null || string.IsNullOrEmpty(m.Name)) continue;
                     var norm = NormalizeTitle(m.Name);
                     if (string.IsNullOrEmpty(norm)) continue;
-                    if (!_byTitle.TryGetValue(norm, out var list))
+                    Index(norm, m);
+
+                    // [#36, freakens] Letterboxd knows a film by its original
+                    // title; a library with its metadata language set to, say,
+                    // Spanish knows it as "Cadena perpetua". Indexing only the
+                    // localized Name meant an import matched nothing that had
+                    // been translated, while films that happened to keep their
+                    // English title imported fine — so the failure looked
+                    // arbitrary. Both titles are keys now.
+                    if (!string.IsNullOrWhiteSpace(m.OriginalTitle))
                     {
-                        list = new List<BaseItem>();
-                        _byTitle[norm] = list;
+                        var normOriginal = NormalizeTitle(m.OriginalTitle);
+                        if (!string.IsNullOrEmpty(normOriginal) &&
+                            !string.Equals(normOriginal, norm, StringComparison.OrdinalIgnoreCase))
+                        {
+                            Index(normOriginal, m);
+                        }
                     }
-                    list.Add(m);
 
                     if (sampleCount < 5)
                     {
@@ -1808,8 +1839,17 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
                         sampleCount++;
                     }
                 }
-                logger.LogInformation("[StarTrack] Built movie lookup: {N} unique normalized titles ({T} total movies, {D} duplicates)",
-                    _byTitle.Count, movies.Count, movies.Count - _byTitle.Count);
+                // [#36] Count real duplicates — two library items under one
+                // key — rather than (movies - keys). A film indexed under both
+                // a localized and an original title owns two keys on its own,
+                // which made that subtraction report negative duplicates.
+                int duplicates = 0;
+                foreach (var entry in _byTitle)
+                {
+                    if (entry.Value.Count > 1) duplicates += entry.Value.Count - 1;
+                }
+                logger.LogInformation("[StarTrack] Built movie lookup: {N} normalized title keys ({T} total movies, {D} duplicates)",
+                    _byTitle.Count, movies.Count, duplicates);
             }
 
             /// <summary>
