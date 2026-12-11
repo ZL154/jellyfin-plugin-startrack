@@ -223,7 +223,7 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
         /// rating descending.
         /// </summary>
         [HttpGet("Recommendations")]
-        [ProducesResponseType(typeof(List<RecommendationDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(List<StarTrackRecommendationDto>), StatusCodes.Status200OK)]
         public async Task<IActionResult> GetRecommendations([FromQuery] int limit = 30)
         {
             var userId = await GetCurrentUserIdAsync().ConfigureAwait(false);
@@ -234,7 +234,7 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
 
             var myRatings = await _ratingRepo.GetUserRatingsAsync(userIdStr, 10000).ConfigureAwait(false);
             if (myRatings.Count == 0)
-                return Ok(new List<RecommendationDto>());
+                return Ok(new List<StarTrackRecommendationDto>());
 
             // Look up each rated item and accumulate genre weights.
             var genreScore = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -256,7 +256,7 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
             }
 
             if (genreScore.Count == 0)
-                return Ok(new List<RecommendationDto>());
+                return Ok(new List<StarTrackRecommendationDto>());
 
             var topGenres = genreScore
                 .OrderByDescending(kv => kv.Value)
@@ -300,7 +300,7 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
                 .OrderByDescending(c => c.CommunityRating ?? 0)
                 .ThenByDescending(c => c.ProductionYear ?? 0)
                 .Take(limit)
-                .Select(c => new RecommendationDto
+                .Select(c => new StarTrackRecommendationDto
                 {
                     ItemId = c.Id.ToString("N"),
                     Reason = "Because you rate " + string.Join(", ", (c.Genres ?? Array.Empty<string>()).Intersect(topGenres, StringComparer.OrdinalIgnoreCase).Take(2)) + " highly"
@@ -310,7 +310,20 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
             return Ok(recs);
         }
 
-        public sealed class RecommendationDto
+        /// <summary>One recommended item and why it was picked.</summary>
+        /// <remarks>
+        /// The "StarTrack" prefix is load-bearing, not decoration. Swashbuckle
+        /// keys every schema by the type's BARE name, across the whole server,
+        /// plugins included. Jellyfin already publishes
+        /// MediaBrowser.Model.Dto.RecommendationDto, so a type called
+        /// RecommendationDto here made the two collide and
+        /// GET /api-docs/openapi.json returned 500 for the ENTIRE server —
+        /// Swagger dead, and any tool that reads the OpenAPI document with it.
+        /// Shipped that way from v1.2.0 until it was found in testing.
+        /// Renaming the type does not change the JSON: every property carries
+        /// its own JsonPropertyName.
+        /// </remarks>
+        public sealed class StarTrackRecommendationDto
         {
             [System.Text.Json.Serialization.JsonPropertyName("itemId")] public string ItemId { get; set; } = string.Empty;
             [System.Text.Json.Serialization.JsonPropertyName("reason")] public string Reason { get; set; } = string.Empty;
