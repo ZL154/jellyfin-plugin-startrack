@@ -1126,14 +1126,23 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
                             // something to overwrite: the user rating it in
                             // StarTrack directly is a newer, deliberate act than
                             // a row imported from an old export.
+                            // A queued review still fills a rating that has none,
+                            // keeping that rating's stars and date.
                             var existing = await _ratingRepo.GetRatingsAsync(itemId).ConfigureAwait(false);
-                            var alreadyRated = existing.UserRatings?.Any(r => r.UserId == userId) == true;
-                            if (!alreadyRated)
+                            var mine = existing.UserRatings?.FirstOrDefault(r => r.UserId == userId);
+                            var queuedReview = string.IsNullOrWhiteSpace(row.Review) ? null : row.Review;
+                            if (mine == null)
                             {
                                 await _ratingRepo.SaveRatingAsync(
                                     itemId, userId, userName,
                                     Math.Clamp(row.Rating ?? 0.5, 0.5, 5.0),
-                                    null, row.Date).ConfigureAwait(false);
+                                    queuedReview, row.Date, row.ContainsSpoilers).ConfigureAwait(false);
+                            }
+                            else if (queuedReview != null && string.IsNullOrWhiteSpace(mine.Review))
+                            {
+                                await _ratingRepo.SaveRatingAsync(
+                                    itemId, userId, userName, mine.Stars,
+                                    queuedReview, mine.RatedAt, row.ContainsSpoilers).ConfigureAwait(false);
                             }
                             break;
 
@@ -1156,6 +1165,7 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
                                 WatchedAt = row.Date ?? now,
                                 Stars     = row.Rating,
                                 Review    = row.Review,
+                                ContainsSpoilers = row.ContainsSpoilers && !string.IsNullOrWhiteSpace(row.Review),
                                 Rewatch   = row.Rewatch
                             });
                             diaryKeys.Add(key);
@@ -1388,7 +1398,7 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
             {
                 if (!string.IsNullOrEmpty(settings.LastSyncedGuid) && entry.Guid == settings.LastSyncedGuid)
                     break;
-                if (entry.Rating.HasValue)
+                if (IsWorthImporting(entry))
                     toImport.Add(entry);
             }
 
@@ -1416,15 +1426,20 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
                     // entry is only ever seen once — it scrolls off the feed and
                     // lastSyncedGuid moves past it — so without this a film rated
                     // on Letterboxd before it reaches the library is lost for good.
+                    // A review with no stars has no rating to queue, so it waits
+                    // as the diary entry it is.
                     if (RetainUnmatched)
                     {
                         unmatchedRows.Add((NormalizeTitle(entry.FilmTitle), new LetterboxdPendingRow
                         {
-                            Kind   = LetterboxdPendingKind.Rating,
-                            Name   = entry.FilmTitle,
-                            Year   = entry.FilmYear,
-                            Rating = Math.Clamp(entry.Rating!.Value, 0.5, 5.0),
-                            Date   = (entry.WatchedDate ?? DateTime.UtcNow).ToUniversalTime()
+                            Kind    = entry.Rating.HasValue ? LetterboxdPendingKind.Rating : LetterboxdPendingKind.Diary,
+                            Name    = entry.FilmTitle,
+                            Year    = entry.FilmYear,
+                            Rating  = entry.Rating.HasValue ? Math.Clamp(entry.Rating.Value, 0.5, 5.0) : null,
+                            Date    = (entry.WatchedDate ?? DateTime.UtcNow).ToUniversalTime(),
+                            Rewatch = entry.Rewatch,
+                            Review  = entry.Review,
+                            ContainsSpoilers = entry.ContainsSpoilers
                         }));
                     }
                     continue;
@@ -1441,16 +1456,20 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
                     ItemId    = itemIdStr,
                     WatchedAt = (entry.WatchedDate ?? DateTime.UtcNow).ToUniversalTime(),
                     Stars     = entry.Rating,
-                    Review    = null,
+                    Review    = entry.Review,
+                    ContainsSpoilers = entry.ContainsSpoilers,
                     Rewatch   = entry.Rewatch
                 });
 
-                var stars = Math.Clamp(entry.Rating!.Value, 0.5, 5.0);
-                switch (await ApplyRssRatingAsync(itemIdStr, userId, userName, stars).ConfigureAwait(false))
+                if (entry.Rating.HasValue)
                 {
-                    case RssRatingOutcome.Imported: result.Imported++; break;
-                    case RssRatingOutcome.Updated:  result.Updated++;  break;
-                    default:                        result.Skipped++;  break;
+                    var stars = Math.Clamp(entry.Rating.Value, 0.5, 5.0);
+                    switch (await ApplyRssRatingAsync(itemIdStr, userId, userName, stars, entry.Review, entry.ContainsSpoilers).ConfigureAwait(false))
+                    {
+                        case RssRatingOutcome.Imported: result.Imported++; break;
+                        case RssRatingOutcome.Updated:  result.Updated++;  break;
+                        default:                        result.Skipped++;  break;
+                    }
                 }
 
                 // If the user also liked this film on Letterboxd, mirror
@@ -2129,26 +2148,43 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
         ///   * not rated here yet: import the stars;
         ///   * same stars: nothing new was rated, so nothing is written;
         ///   * different stars: take them, and keep the review.
+        /// A review from the feed only ever fills a gap: one already written in
+        /// StarTrack wins (the user's choice), and filling one is not a new
+        /// rating, so it keeps the date the film was rated.
         /// </remarks>
-        internal async Task<RssRatingOutcome> ApplyRssRatingAsync(string itemId, string userId, string userName, double stars)
+        internal async Task<RssRatingOutcome> ApplyRssRatingAsync(
+            string itemId, string userId, string userName, double stars,
+            string? review = null, bool containsSpoilers = false)
         {
             var existing = await _ratingRepo.GetRatingsAsync(itemId).ConfigureAwait(false);
             var mine     = existing.UserRatings?.FirstOrDefault(r => r.UserId == userId);
 
             if (mine == null)
             {
-                await _ratingRepo.SaveRatingAsync(itemId, userId, userName, stars).ConfigureAwait(false);
+                await _ratingRepo.SaveRatingAsync(itemId, userId, userName, stars, review, null, containsSpoilers).ConfigureAwait(false);
                 return RssRatingOutcome.Imported;
             }
 
-            if (Math.Abs(mine.Stars - stars) < 0.01)
+            var fillReview   = string.IsNullOrWhiteSpace(mine.Review) && !string.IsNullOrWhiteSpace(review);
+            var starsChanged = Math.Abs(mine.Stars - stars) >= 0.01;
+
+            if (!starsChanged && !fillReview)
                 return RssRatingOutcome.Skipped;
 
-            await _ratingRepo.SaveRatingAsync(itemId, userId, userName, stars, mine.Review, null).ConfigureAwait(false);
+            if (fillReview)
+            {
+                await _ratingRepo.SaveRatingAsync(
+                    itemId, userId, userName, stars, review,
+                    starsChanged ? null : mine.RatedAt, containsSpoilers).ConfigureAwait(false);
+            }
+            else
+            {
+                await _ratingRepo.SaveRatingAsync(itemId, userId, userName, stars, mine.Review, null).ConfigureAwait(false);
+            }
             return RssRatingOutcome.Updated;
         }
 
-        private sealed class LetterboxdRssEntry
+        internal sealed class LetterboxdRssEntry
         {
             public string  Guid       { get; set; } = string.Empty;
             public string  FilmTitle  { get; set; } = string.Empty;
@@ -2157,9 +2193,23 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
             public DateTime? WatchedDate { get; set; }
             public bool    Rewatch    { get; set; }
             public bool    Liked      { get; set; }
+
+            /// <summary>The review as StarTrack stores it (Letterboxd's own tags kept), or null.</summary>
+            public string? Review     { get; set; }
+
+            /// <summary>The member ticked "Contains spoilers" on Letterboxd.</summary>
+            public bool    ContainsSpoilers { get; set; }
         }
 
-        private static List<LetterboxdRssEntry> ParseRss(string xml)
+        /// <summary>
+        /// A feed entry is worth importing when it carries stars or a review.
+        /// A review without stars still belongs in the diary; a bare watch with
+        /// neither has nothing StarTrack would keep.
+        /// </summary>
+        internal static bool IsWorthImporting(LetterboxdRssEntry e)
+            => e.Rating.HasValue || !string.IsNullOrEmpty(e.Review);
+
+        internal static List<LetterboxdRssEntry> ParseRss(string xml)
         {
             var doc = XDocument.Parse(xml);
             var result = new List<LetterboxdRssEntry>();
@@ -2203,6 +2253,20 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
                                ?? item.Element(lb + "liked")?.Value;
                 entry.Liked = string.Equals(likedStr, "Yes", StringComparison.OrdinalIgnoreCase) ||
                               string.Equals(likedStr, "true", StringComparison.OrdinalIgnoreCase);
+
+                // The review lives in <description>, as HTML, behind the poster
+                // and (when ticked) the spoiler line. Only review items carry
+                // one: a plain diary watch says "Watched on <date>." and lists
+                // are a different kind of item altogether, so the guid decides.
+                if (entry.Guid.StartsWith("letterboxd-review-", StringComparison.OrdinalIgnoreCase))
+                {
+                    var (text, spoilers) = LetterboxdReviewHtml.FromLetterboxdHtml(item.Element("description")?.Value);
+                    if (text.Length > 0)
+                    {
+                        entry.Review           = text;
+                        entry.ContainsSpoilers = spoilers;
+                    }
+                }
 
                 // Fallback: some entries put title in <title> like "Film Name, 2022 - ★★★★½"
                 if (string.IsNullOrEmpty(entry.FilmTitle))

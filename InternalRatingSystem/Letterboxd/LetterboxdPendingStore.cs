@@ -59,6 +59,10 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
         [JsonPropertyName("review")]
         public string? Review { get; set; }
 
+        /// <summary>The review was marked "Contains spoilers" on Letterboxd.</summary>
+        [JsonPropertyName("containsSpoilers")]
+        public bool ContainsSpoilers { get; set; }
+
         /// <summary>First time this row was seen unmatched. Never updated.</summary>
         [JsonPropertyName("firstSeen")]
         public DateTime FirstSeenAt { get; set; }
@@ -325,6 +329,7 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
             Date = r.Date,
             Rewatch = r.Rewatch,
             Review = r.Review,
+            ContainsSpoilers = r.ContainsSpoilers,
             FirstSeenAt = r.FirstSeenAt,
             LastTriedAt = r.LastTriedAt
         };

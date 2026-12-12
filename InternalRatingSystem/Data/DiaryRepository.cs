@@ -173,8 +173,20 @@ namespace Jellyfin.Plugin.InternalRating.Data
                         }
                     }
 
-                    if (sameItem.Any(x => LocalDay(x.WatchedAt) == LocalDay(e.WatchedAt)))
+                    var sameDay = sameItem.FirstOrDefault(x => LocalDay(x.WatchedAt) == LocalDay(e.WatchedAt));
+                    if (sameDay != null)
+                    {
+                        // Already logged. A review arriving later (Letterboxd's
+                        // feed, a queued row) fills one that is missing, and
+                        // never replaces one that is there.
+                        if (string.IsNullOrWhiteSpace(sameDay.Review) && !string.IsNullOrWhiteSpace(e.Review))
+                        {
+                            sameDay.Review           = e.Review;
+                            sameDay.ContainsSpoilers = e.ContainsSpoilers;
+                            changed++;
+                        }
                         continue;
+                    }
 
                     if (string.IsNullOrEmpty(e.Id)) e.Id = Guid.NewGuid().ToString("N");
                     d.Entries.Add(e);
