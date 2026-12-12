@@ -36,13 +36,13 @@ namespace Jellyfin.Plugin.InternalRating.Serializd
     public interface ISerializdWriter
     {
         /// <summary>Rates a whole series by TMDb id.</summary>
-        Task<SerializdWriteResult> RateShowAsync(int showTmdbId, double stars, string? review, CancellationToken ct = default);
+        Task<SerializdWriteResult> RateShowAsync(int showTmdbId, double stars, string? review, CancellationToken ct = default, bool containsSpoilers = false);
 
         /// <summary>Rates a whole season — Serializd's native unit.</summary>
-        Task<SerializdWriteResult> RateSeasonAsync(int showTmdbId, int seasonNumber, double stars, string? review, CancellationToken ct = default);
+        Task<SerializdWriteResult> RateSeasonAsync(int showTmdbId, int seasonNumber, double stars, string? review, CancellationToken ct = default, bool containsSpoilers = false);
 
         /// <summary>Rates a single episode.</summary>
-        Task<SerializdWriteResult> RateEpisodeAsync(int showTmdbId, int seasonNumber, int episodeNumber, double stars, string? review, CancellationToken ct = default);
+        Task<SerializdWriteResult> RateEpisodeAsync(int showTmdbId, int seasonNumber, int episodeNumber, double stars, string? review, CancellationToken ct = default, bool containsSpoilers = false);
     }
 
     /// <summary>
@@ -85,7 +85,7 @@ namespace Jellyfin.Plugin.InternalRating.Serializd
         }
 
         /// <inheritdoc />
-        public Task<SerializdWriteResult> RateShowAsync(int showTmdbId, double stars, string? review, CancellationToken ct = default)
+        public Task<SerializdWriteResult> RateShowAsync(int showTmdbId, double stars, string? review, CancellationToken ct = default, bool containsSpoilers = false)
         {
             var hasText = !string.IsNullOrWhiteSpace(review);
 
@@ -93,13 +93,13 @@ namespace Jellyfin.Plugin.InternalRating.Serializd
             // is_log:false it accepts the request, stores the rating and
             // silently discards the text — so a written review has to become a
             // log, while a bare rating stays a rating and creates no diary noise.
-            var payload = BuildPayload(showTmdbId, null, null, stars, review, isLog: hasText, isRewatch: false);
+            var payload = BuildPayload(showTmdbId, null, null, stars, review, isLog: hasText, isRewatch: false, containsSpoilers);
             return PostReviewAsync(payload, ct);
         }
 
         /// <inheritdoc />
         public async Task<SerializdWriteResult> RateSeasonAsync(
-            int showTmdbId, int seasonNumber, double stars, string? review, CancellationToken ct = default)
+            int showTmdbId, int seasonNumber, double stars, string? review, CancellationToken ct = default, bool containsSpoilers = false)
         {
             var seasonId = await ResolveSeasonIdAsync(showTmdbId, seasonNumber, ct).ConfigureAwait(false);
             if (seasonId == null)
@@ -109,13 +109,13 @@ namespace Jellyfin.Plugin.InternalRating.Serializd
             var hasText = !string.IsNullOrWhiteSpace(review);
             // episode_number stays null: that is exactly what distinguishes a
             // season review from an episode one.
-            var payload = BuildPayload(showTmdbId, seasonId, null, stars, review, isLog: hasText, isRewatch: false);
+            var payload = BuildPayload(showTmdbId, seasonId, null, stars, review, isLog: hasText, isRewatch: false, containsSpoilers);
             return await PostReviewAsync(payload, ct).ConfigureAwait(false);
         }
 
         /// <inheritdoc />
         public async Task<SerializdWriteResult> RateEpisodeAsync(
-            int showTmdbId, int seasonNumber, int episodeNumber, double stars, string? review, CancellationToken ct = default)
+            int showTmdbId, int seasonNumber, int episodeNumber, double stars, string? review, CancellationToken ct = default, bool containsSpoilers = false)
         {
             var seasonId = await ResolveSeasonIdAsync(showTmdbId, seasonNumber, ct).ConfigureAwait(false);
             if (seasonId == null)
@@ -123,7 +123,7 @@ namespace Jellyfin.Plugin.InternalRating.Serializd
                     $"Serializd has no season {seasonNumber} for show {showTmdbId}.");
 
             var hasText = !string.IsNullOrWhiteSpace(review);
-            var payload = BuildPayload(showTmdbId, seasonId, episodeNumber, stars, review, isLog: hasText, isRewatch: false);
+            var payload = BuildPayload(showTmdbId, seasonId, episodeNumber, stars, review, isLog: hasText, isRewatch: false, containsSpoilers);
             return await PostReviewAsync(payload, ct).ConfigureAwait(false);
         }
 
@@ -133,14 +133,14 @@ namespace Jellyfin.Plugin.InternalRating.Serializd
         /// </summary>
         internal static Dictionary<string, object?> BuildPayload(
             int showTmdbId, int? seasonId, int? episodeNumber,
-            double stars, string? review, bool isLog, bool isRewatch)
+            double stars, string? review, bool isLog, bool isRewatch, bool containsSpoilers = false)
             => new()
             {
                 ["show_id"]         = showTmdbId,
                 ["season_id"]       = seasonId,
                 ["episode_number"]  = episodeNumber,
                 ["review_text"]     = review ?? string.Empty,
-                ["contains_spoiler"] = false,
+                ["contains_spoiler"] = containsSpoilers && !string.IsNullOrWhiteSpace(review),
                 ["backdate"]        = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
                 ["is_log"]          = isLog,
                 ["is_rewatch"]      = isRewatch,

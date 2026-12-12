@@ -84,6 +84,9 @@ namespace InternalRatingSystem.Tests
         /// <summary>Every diary write, with the fields that matter for assertions.</summary>
         public List<(string Slug, DateTime Date, double? Rating, bool Rewatch, string? Review)> DiaryDetail { get; } = new();
 
+        /// <summary>The containsSpoilers flag of every diary write, in order.</summary>
+        public List<bool> DiarySpoilers { get; } = new();
+
         public Task<LetterboxdWriteResult> LogEntryAsync(
             LetterboxdFilm film, DateTime watchedAt, double? rating, bool liked, bool rewatch,
             string? review = null, bool containsSpoilers = false, CancellationToken ct = default)
@@ -92,6 +95,7 @@ namespace InternalRatingSystem.Tests
             {
                 Diary.Add((film.Slug, watchedAt));
                 DiaryDetail.Add((film.Slug, watchedAt, rating, rewatch, review));
+                DiarySpoilers.Add(containsSpoilers);
             }
             return R();
         }
@@ -571,6 +575,23 @@ namespace InternalRatingSystem.Tests
                 .PushAsync(User, w, Settings(diarySince: new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)), writeDiaryEntries: true, delayMs: 0);
 
             Assert.True(w.DiaryDetail[0].Rewatch);
+        }
+
+        [Fact]
+        public async Task ASpoilerReviewIsPushedWithLetterboxdsSpoilerFlag()
+        {
+            // The push hardcoded containsSpoilers: false, so a review marked as a
+            // spoiler here arrived on Letterboxd unguarded.
+            var entry = Watch(9, new DateTime(2026, 3, 1, 20, 0, 0, DateTimeKind.Utc), 4.0, review: "He dies.");
+            entry.ContainsSpoilers = true;
+
+            var w = new FakeWriter();
+            var st = Settings(diarySince: new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)); st.PushReviews = true;
+            await Service(new FakeRatingGatherer(), diary: new FakeDiary(entry))
+                .PushAsync(User, w, st, writeDiaryEntries: true, delayMs: 0);
+
+            Assert.Equal("He dies.", w.DiaryDetail.Single().Review);
+            Assert.True(w.DiarySpoilers.Single());
         }
 
         [Fact]

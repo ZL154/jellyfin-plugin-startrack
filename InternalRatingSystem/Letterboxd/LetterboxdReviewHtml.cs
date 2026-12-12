@@ -66,6 +66,27 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
             return (text, guard.Success && guard.Index < m.Index);
         }
 
+        private static readonly Regex LinkTag = new(@"<a\b[^>]*\bhref\s*=\s*""([^""]*)""[^>]*>(.*?)</a>", Opts | RegexOptions.Singleline);
+
+        /// <summary>
+        /// A stored review as plain text, for services that show tags literally
+        /// (Serializd). Formatting is dropped; a link keeps its address in
+        /// brackets unless its text already is the address.
+        /// </summary>
+        public static string ToPlainText(string? review)
+        {
+            if (string.IsNullOrWhiteSpace(review)) return string.Empty;
+            var s = LinkTag.Replace(review, m =>
+            {
+                var url  = m.Groups[1].Value.Trim();
+                var text = AnyTag.Replace(m.Groups[2].Value, string.Empty).Trim();
+                if (text.Length == 0) return url;
+                return string.Equals(text, url, StringComparison.OrdinalIgnoreCase) ? text : text + " (" + url + ")";
+            });
+            s = AnyTag.Replace(s, string.Empty);
+            return s.Trim();
+        }
+
         /// <summary>Letterboxd HTML in; the review as typed, and whether it is marked as a spoiler, out.</summary>
         /// <returns>An empty string when there is no review (a plain watch, or nothing at all).</returns>
         public static (string Text, bool Spoilers) FromLetterboxdHtml(string? html)

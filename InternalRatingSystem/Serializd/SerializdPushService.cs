@@ -134,11 +134,11 @@ namespace Jellyfin.Plugin.InternalRating.Serializd
 
                     var w = item.IsEpisode
                         ? await writer.RateEpisodeAsync(item.TmdbId, item.SeasonNumber!.Value, item.EpisodeNumber!.Value,
-                                                        item.Stars, review, ct).ConfigureAwait(false)
+                                                        item.Stars, review, ct, review != null && item.ContainsSpoilers).ConfigureAwait(false)
                         : item.IsSeason
                             ? await writer.RateSeasonAsync(item.TmdbId, item.SeasonNumber!.Value,
-                                                           item.Stars, review, ct).ConfigureAwait(false)
-                            : await writer.RateShowAsync(item.TmdbId, item.Stars, review, ct).ConfigureAwait(false);
+                                                           item.Stars, review, ct, review != null && item.ContainsSpoilers).ConfigureAwait(false)
+                            : await writer.RateShowAsync(item.TmdbId, item.Stars, review, ct, review != null && item.ContainsSpoilers).ConfigureAwait(false);
 
                     // An expired token kills the whole run; carrying on would
                     // issue one doomed request per rating in the library.

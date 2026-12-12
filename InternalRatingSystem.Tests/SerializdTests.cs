@@ -21,6 +21,9 @@ namespace InternalRatingSystem.Tests
     internal sealed class FakeSerializdWriter : ISerializdWriter
     {
         public List<(int Show, double Stars, string? Review)> Shows { get; } = new();
+
+        /// <summary>The containsSpoilers flag of every write, in order.</summary>
+        public List<bool> Spoilers { get; } = new();
         public List<(int Show, int Season, double Stars, string? Review)> Seasons { get; } = new();
         public List<(int Show, int Season, int Episode, double Stars, string? Review)> Episodes { get; } = new();
 
@@ -30,15 +33,15 @@ namespace InternalRatingSystem.Tests
         /// <summary>Status returned by every write.</summary>
         public SerializdWriteStatus Status { get; set; } = SerializdWriteStatus.Ok;
 
-        public Task<SerializdWriteResult> RateShowAsync(int showTmdbId, double stars, string? review, CancellationToken ct = default)
+        public Task<SerializdWriteResult> RateShowAsync(int showTmdbId, double stars, string? review, CancellationToken ct = default, bool containsSpoilers = false)
         {
             if (Unknown.Contains(showTmdbId))
                 return Task.FromResult(new SerializdWriteResult(SerializdWriteStatus.NotFound));
-            if (Status == SerializdWriteStatus.Ok) Shows.Add((showTmdbId, stars, review));
+            if (Status == SerializdWriteStatus.Ok) { Shows.Add((showTmdbId, stars, review)); Spoilers.Add(containsSpoilers); }
             return Task.FromResult(new SerializdWriteResult(Status));
         }
 
-        public Task<SerializdWriteResult> RateSeasonAsync(int showTmdbId, int seasonNumber, double stars, string? review, CancellationToken ct = default)
+        public Task<SerializdWriteResult> RateSeasonAsync(int showTmdbId, int seasonNumber, double stars, string? review, CancellationToken ct = default, bool containsSpoilers = false)
         {
             if (Unknown.Contains(showTmdbId))
                 return Task.FromResult(new SerializdWriteResult(SerializdWriteStatus.NotFound));
@@ -47,7 +50,7 @@ namespace InternalRatingSystem.Tests
         }
 
         public Task<SerializdWriteResult> RateEpisodeAsync(
-            int showTmdbId, int seasonNumber, int episodeNumber, double stars, string? review, CancellationToken ct = default)
+            int showTmdbId, int seasonNumber, int episodeNumber, double stars, string? review, CancellationToken ct = default, bool containsSpoilers = false)
         {
             if (Unknown.Contains(showTmdbId))
                 return Task.FromResult(new SerializdWriteResult(SerializdWriteStatus.NotFound));
@@ -240,6 +243,26 @@ namespace InternalRatingSystem.Tests
             await svc.PushAsync(User, w, Settings(series: false), delayMs: 0);
 
             Assert.Empty(w.Shows);
+        }
+
+        [Fact]
+        public async Task A_spoiler_review_is_sent_flagged_and_a_bare_rating_is_not()
+        {
+            var w = new FakeSerializdWriter();
+            await Service(new FakeSerializdGatherer(
+                new SerializdRating(1399, null, null, 4.0, "He dies.", ContainsSpoilers: true),
+                new SerializdRating(1400, null, null, 4.0, null, ContainsSpoilers: true)))
+                .PushAsync(User, w, Settings(reviews: true), delayMs: 0);
+
+            Assert.Equal(new[] { true, false }, w.Spoilers);
+        }
+
+        [Fact]
+        public void The_payload_carries_the_spoiler_flag_only_with_text()
+        {
+            Assert.Equal(true,  SerializdWriteService.BuildPayload(1, null, null, 4, "x", true, false, containsSpoilers: true)["contains_spoiler"]);
+            Assert.Equal(false, SerializdWriteService.BuildPayload(1, null, null, 4, null, false, false, containsSpoilers: true)["contains_spoiler"]);
+            Assert.Equal(false, SerializdWriteService.BuildPayload(1, null, null, 4, "x", true, false)["contains_spoiler"]);
         }
 
         [Fact]

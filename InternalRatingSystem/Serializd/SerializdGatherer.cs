@@ -22,7 +22,8 @@ namespace Jellyfin.Plugin.InternalRating.Serializd
         int? SeasonNumber,
         int? EpisodeNumber,
         double Stars,
-        string? Review)
+        string? Review,
+        bool ContainsSpoilers = false)
     {
         /// <summary>A single episode.</summary>
         public bool IsEpisode => SeasonNumber.HasValue && EpisodeNumber.HasValue;
@@ -85,7 +86,7 @@ namespace Jellyfin.Plugin.InternalRating.Serializd
                         case Series series:
                         {
                             if (TmdbOf(series) is int showId)
-                                result.Add(new SerializdRating(showId, null, null, row.Stars, Clean(row.Review)));
+                                result.Add(new SerializdRating(showId, null, null, row.Stars, Clean(row.Review), row.ContainsSpoilers && Clean(row.Review) != null));
                             break;
                         }
 
@@ -100,7 +101,7 @@ namespace Jellyfin.Plugin.InternalRating.Serializd
                             var seasonNo = season.IndexNumber;
                             if (seasonNo is null or <= 0) break;   // specials, as below
 
-                            result.Add(new SerializdRating(seasonShowId, seasonNo, null, row.Stars, Clean(row.Review)));
+                            result.Add(new SerializdRating(seasonShowId, seasonNo, null, row.Stars, Clean(row.Review), row.ContainsSpoilers && Clean(row.Review) != null));
                             break;
                         }
 
@@ -119,7 +120,7 @@ namespace Jellyfin.Plugin.InternalRating.Serializd
                             var number = ep.IndexNumber;
                             if (season is null or <= 0 || number is null or <= 0) break;
 
-                            result.Add(new SerializdRating(showId, season, number, row.Stars, Clean(row.Review)));
+                            result.Add(new SerializdRating(showId, season, number, row.Stars, Clean(row.Review), row.ContainsSpoilers && Clean(row.Review) != null));
                             break;
                         }
 
@@ -144,7 +145,12 @@ namespace Jellyfin.Plugin.InternalRating.Serializd
             return null;
         }
 
-        private static string? Clean(string? review) =>
-            string.IsNullOrWhiteSpace(review) ? null : review.Trim();
+        // Serializd shows tags literally, so Letterboxd-style formatting
+        // (bold, italics, quotes, links) goes over as plain text.
+        private static string? Clean(string? review)
+        {
+            var text = Letterboxd.LetterboxdReviewHtml.ToPlainText(review);
+            return text.Length == 0 ? null : text;
+        }
     }
 }

@@ -351,7 +351,7 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
                 var d = await writer.LogEntryAsync(
                     film, day, entry.Stars, liked: false, rewatch: entry.Rewatch,
                     review: settings.PushReviews ? entry.Review : null,
-                    containsSpoilers: false, ct: ct).ConfigureAwait(false);
+                    containsSpoilers: settings.PushReviews && entry.ContainsSpoilers, ct: ct).ConfigureAwait(false);
 
                 if (IsFatal(d, result)) return true;
                 if (d.Ok)

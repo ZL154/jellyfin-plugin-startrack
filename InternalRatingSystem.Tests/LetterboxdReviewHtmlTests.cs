@@ -97,6 +97,29 @@ namespace Jellyfin.Plugin.InternalRating.Tests
             Assert.Equal((string.Empty, false), LetterboxdReviewHtml.FromLetterboxdHtml("   "));
         }
 
+        // ---- plain text, for services that show tags literally (Serializd) ----
+
+        [Fact]
+        public void PlainTextDropsTheFormattingButKeepsTheWords()
+        {
+            Assert.Equal("Bold and italic.\n\nQuoted line.",
+                LetterboxdReviewHtml.ToPlainText("<b>Bold</b> and <i>italic</i>.\n\n<blockquote>Quoted line.</blockquote>"));
+        }
+
+        [Fact]
+        public void PlainTextKeepsALinksAddress()
+        {
+            Assert.Equal("see this (https://example.com/a) or https://example.com/b",
+                LetterboxdReviewHtml.ToPlainText("see <a href=\"https://example.com/a\">this</a> or <a href=\"https://example.com/b\">https://example.com/b</a>"));
+        }
+
+        [Fact]
+        public void PlainTextLeavesAPlainReviewAlone()
+        {
+            Assert.Equal("I <3 this & that", LetterboxdReviewHtml.ToPlainText("I <3 this & that"));
+            Assert.Equal(string.Empty, LetterboxdReviewHtml.ToPlainText(null));
+        }
+
         // ---- review pages (the one-off backfill of older reviews) ----
 
         // Trimmed from a real review page: the spoiler panel, the hidden
