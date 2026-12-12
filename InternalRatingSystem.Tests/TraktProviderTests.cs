@@ -340,6 +340,60 @@ namespace Jellyfin.Plugin.InternalRating.Tests
         // TASK 13b — EnsureTokenAsync
         // =====================================================================
 
+        // ---------------------------------------------------------------------
+        // A refresh Trakt refuses.
+        //
+        // Found on a real server: one account's refresh token stopped working
+        // and the Trakt card showed "Response status code does not indicate
+        // success: 400 (Bad Request)." on every ten-minute tick for three
+        // months. The only fix is for the user to reconnect, so that is what
+        // the message has to say. The saved tokens are left alone, because
+        // wiping them on a misread status would disconnect somebody for nothing.
+        // ---------------------------------------------------------------------
+
+        [Theory]
+        [InlineData(HttpStatusCode.BadRequest)]
+        [InlineData(HttpStatusCode.Unauthorized)]
+        public async Task ARefusedRefreshSaysReconnectAndKeepsTheSavedTokens(HttpStatusCode code)
+        {
+            var client = MakeClient(_ => Json("{\"error\":\"invalid_grant\"}", code));
+            var provider = new TraktProvider(client, "cid", "csec");
+            var conn = new ProviderConnection
+            {
+                AccessToken    = "old-access",
+                RefreshToken   = "old-refresh",
+                TokenExpiresAt = DateTime.UtcNow.AddMinutes(-1)
+            };
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => provider.EnsureTokenAsync(conn, CancellationToken.None));
+
+            Assert.Contains("Reconnect Trakt", ex.Message, StringComparison.Ordinal);
+            Assert.Contains(((int)code).ToString(System.Globalization.CultureInfo.InvariantCulture), ex.Message, StringComparison.Ordinal);
+            Assert.Equal("old-access",  conn.AccessToken);
+            Assert.Equal("old-refresh", conn.RefreshToken);
+        }
+
+        [Fact]
+        public async Task ATraktOutageDuringRefreshIsNotBlamedOnTheLogin()
+        {
+            // A 5xx is Trakt having a bad day; the login may be fine, and
+            // telling the user to reconnect would send them on an errand.
+            var client = MakeClient(_ => Json("oops", HttpStatusCode.BadGateway));
+            var provider = new TraktProvider(client, "cid", "csec");
+            var conn = new ProviderConnection
+            {
+                AccessToken    = "old-access",
+                RefreshToken   = "old-refresh",
+                TokenExpiresAt = DateTime.UtcNow.AddMinutes(-1)
+            };
+
+            var ex = await Assert.ThrowsAnyAsync<Exception>(
+                () => provider.EnsureTokenAsync(conn, CancellationToken.None));
+
+            Assert.DoesNotContain("Reconnect", ex.Message, StringComparison.OrdinalIgnoreCase);
+        }
+
         [Fact]
         public async Task EnsureTokenAsync_ReturnsFalse_WhenTokenNotExpired()
         {

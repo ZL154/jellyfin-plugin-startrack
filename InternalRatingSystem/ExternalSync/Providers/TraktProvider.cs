@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -408,8 +409,29 @@ namespace Jellyfin.Plugin.InternalRating.ExternalSync.Providers
                 ["trakt-api-key"]     = ClientId
             };
 
-            var token = await _oauth.RefreshAsync(
-                $"{BaseUrl}/oauth/token", form, headers, ct).ConfigureAwait(false);
+            TokenResult token;
+            try
+            {
+                token = await _oauth.RefreshAsync(
+                    $"{BaseUrl}/oauth/token", form, headers, ct).ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex) when (
+                ex.StatusCode == HttpStatusCode.BadRequest ||
+                ex.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                // Trakt answers a refresh token it will no longer honour with a
+                // 400 or 401 (invalid_grant). Nothing StarTrack can do fixes that:
+                // the user has to sign in again. The raw exception text, which is
+                // what used to land on the Trakt card, said "400 (Bad Request)"
+                // and nothing else, and one real account sat on it for three
+                // months. The saved tokens are deliberately left as they were, so
+                // a misread status can never disconnect anybody.
+                throw new InvalidOperationException(
+                    $"Trakt would not renew StarTrack's saved login ({(int)ex.StatusCode!.Value}). " +
+                    "This happens when the login has expired or was revoked on trakt.tv. " +
+                    "Reconnect Trakt in External Sync to start syncing again. Nothing was synced.",
+                    ex);
+            }
 
             conn.AccessToken    = token.AccessToken;
             conn.RefreshToken   = token.RefreshToken;
