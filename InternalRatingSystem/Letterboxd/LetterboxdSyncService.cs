@@ -1017,6 +1017,17 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
                 progress.Phase = "retrying pending";
                 try { result.PendingResolved += await RetryPendingAsync(userId, userName, lookup).ConfigureAwait(false); } catch (Exception ex) { _logger.LogWarning(ex, "[StarTrack] Full sync: pending retry failed — continuing"); }
 
+                progress.Phase = "reviews";
+                try
+                {
+                    result.ReviewsAdded += await BackfillReviewsAsync(
+                        userId, userName, diaryRows, lookup,
+                        slug => FetchGatedAsync($"{LetterboxdSession.BaseUrl}/{username}/film/{slug}/", "Review page", username, force: true),
+                        ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) { _logger.LogWarning(ex, "[StarTrack] Full sync: review backfill failed — continuing"); }
+
                 _logger.LogInformation(
                     "[StarTrack] Full Letterboxd sync for {User}: {R} ratings and {D} diary entries on Letterboxd; imported {I}, updated {U}, {N} not in library, watchlist +{W}, likes +{L}",
                     username, ratedFilms.Count, diaryRows.Count, result.Imported, result.Updated, result.Unmatched, result.WatchlistAdded, result.LikesAdded);
@@ -1036,6 +1047,100 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
                 progress.Result = result;
                 progress.FinishedAt = DateTime.UtcNow;
             }
+        }
+
+        /// <summary>Review pages one full sync may read. The rest wait for the next run.</summary>
+        internal const int MaxReviewBackfillPerRun = 100;
+
+        /// <summary>
+        /// Fill in reviews written on Letterboxd before StarTrack could import
+        /// them. The diary pages only say a review exists (the review icon), so
+        /// each one is read from the member's review page for that film.
+        /// </summary>
+        /// <remarks>
+        /// Only for films in the library whose StarTrack rating (or, for an
+        /// unrated film, diary) has no review yet: a review written in StarTrack
+        /// always wins, and a film already filled is never fetched again, so a
+        /// second run reads only what the first could not reach. That is also
+        /// what makes the per-run cap safe: a member with 400 reviews gets them
+        /// over a few runs instead of 400 solver round-trips in one. Three
+        /// failed fetches in a row end the run early; Letterboxd or the solver is
+        /// not answering, and asking harder will not change that.
+        /// </remarks>
+        internal async Task<int> BackfillReviewsAsync(
+            string userId, string userName,
+            IEnumerable<LetterboxdDiaryPageRow> diaryRows, MovieLookup lookup,
+            Func<string, Task<string?>> fetchReviewPage, CancellationToken ct,
+            int maxFetches = MaxReviewBackfillPerRun, TimeSpan? pause = null)
+        {
+            var delay = pause ?? TimeSpan.FromSeconds(1);
+
+            // StarTrack holds one review per film, and /{user}/film/{slug}/ shows
+            // the member's latest review of it, so one fetch per film.
+            var candidates = diaryRows
+                .Where(r => r.HasReview && !string.IsNullOrEmpty(r.Slug))
+                .GroupBy(r => r.Slug, StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.OrderByDescending(r => r.WatchedOn).First())
+                .OrderByDescending(r => r.WatchedOn)
+                .ToList();
+            if (candidates.Count == 0) return 0;
+
+            var reviewedInDiary = new HashSet<string>(
+                (await _diaryRepo.GetEntriesAsync(userId).ConfigureAwait(false))
+                    .Where(e => !string.IsNullOrWhiteSpace(e.Review))
+                    .Select(e => e.ItemId),
+                StringComparer.OrdinalIgnoreCase);
+
+            int fetched = 0, filled = 0, failedInARow = 0;
+            foreach (var row in candidates)
+            {
+                if (ct.IsCancellationRequested || fetched >= maxFetches || failedInARow >= 3) break;
+
+                var matched = lookup.Find(row.Title, row.Year, out _);
+                if (matched == null) continue;
+                var itemId = matched.Id.ToString("N");
+
+                var mine = (await _ratingRepo.GetRatingsAsync(itemId).ConfigureAwait(false))
+                    .UserRatings?.FirstOrDefault(r => r.UserId == userId);
+                if (mine != null ? !string.IsNullOrWhiteSpace(mine.Review) : reviewedInDiary.Contains(itemId))
+                    continue;
+
+                if (fetched > 0) await Task.Delay(delay, ct).ConfigureAwait(false);
+                fetched++;
+                var html = await fetchReviewPage(row.Slug).ConfigureAwait(false);
+                if (html == null) { failedInARow++; continue; }
+                failedInARow = 0;
+
+                var (text, spoilers) = LetterboxdReviewHtml.FromReviewPage(html);
+                if (text.Length == 0) continue;
+
+                if (mine != null)
+                {
+                    // The rating keeps its stars and date; the diary hook copies
+                    // the review onto the matching diary entry.
+                    await _ratingRepo.SaveRatingAsync(itemId, userId, userName, mine.Stars, text, mine.RatedAt, spoilers).ConfigureAwait(false);
+                }
+                else
+                {
+                    await _diaryRepo.ImportEntriesAsync(userId, new[]
+                    {
+                        new Models.DiaryEntry
+                        {
+                            ItemId = itemId, WatchedAt = row.WatchedOn, Stars = row.Stars,
+                            Review = text, ContainsSpoilers = spoilers, Rewatch = row.Rewatch
+                        }
+                    }).ConfigureAwait(false);
+                }
+                filled++;
+            }
+
+            if (filled > 0 || fetched > 0)
+            {
+                _logger.LogInformation(
+                    "[StarTrack] Letterboxd review backfill for {User}: read {F} review page(s), filled {N} review(s)",
+                    userName, fetched, filled);
+            }
+            return filled;
         }
 
         /// <summary>

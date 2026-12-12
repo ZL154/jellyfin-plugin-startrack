@@ -96,5 +96,51 @@ namespace Jellyfin.Plugin.InternalRating.Tests
             Assert.Equal((string.Empty, false), LetterboxdReviewHtml.FromLetterboxdHtml(null));
             Assert.Equal((string.Empty, false), LetterboxdReviewHtml.FromLetterboxdHtml("   "));
         }
+
+        // ---- review pages (the one-off backfill of older reviews) ----
+
+        // Trimmed from a real review page: the spoiler panel, the hidden
+        // wrapper that holds the review, and the review body itself.
+        private static string ReviewPage(bool spoilers, string body) =>
+            "<html><head><meta name=\"description\" content=\"This review may contain spoilers.\"></head><body>" +
+            "<div class=\"review\">" +
+            (spoilers
+                ? "<div class=\"js-spoiler-container\" data-js-hide-on-trigger=\"spoiler.reveal\"><section class=\"alert-panel\">" +
+                  "<div class=\"body-text -small -reset\"> <p>This review may contain spoilers. <a href=\"#\" class=\"trigger\" data-js-trigger=\"spoiler.reveal\">I can handle the truth.</a></p> </div></section></div>" +
+                  "<div class=\"body-text -prose -reset -hero\"\n\t\thidden\n\t\tdata-js-reveal-on-trigger=\"spoiler.reveal\"\n>\n\t\t\t<p><em>This review may contain spoilers.</em></p>"
+                : "<div class=\"body-text -prose -reset -hero\">") +
+            "<div class=\"\"><h3 class=\"hidden\">ZL154\u2019s review published on Letterboxd:</h3>" +
+            "<div class=\"js-review-body\"\n\t\tlang=\"en\"\n\t\tdata-is-translatable=\"true\"\n\t>\n" + body + "\n</div></div></div></div>" +
+            "<section><textarea name=\"review\"></textarea><input type=\"checkbox\" name=\"containsSpoilers\" /> Contains spoilers</section>" +
+            "</body></html>";
+
+        [Fact]
+        public void AReviewPageGivesTheReviewAndItsSpoilerFlag()
+        {
+            var (text, spoilers) = LetterboxdReviewHtml.FromReviewPage(ReviewPage(true, HolyMountain));
+
+            Assert.True(spoilers);
+            Assert.StartsWith("<i><b>Enlightenment was never a place to reach.", text);
+            Assert.DoesNotContain("may contain spoilers", text);
+            Assert.DoesNotContain("published on Letterboxd", text);
+        }
+
+        [Fact]
+        public void AReviewPageWithoutTheWarningIsNotFlagged()
+        {
+            // The page's edit form always says "Contains spoilers" and the meta
+            // description can too; neither is the member's choice.
+            var (text, spoilers) = LetterboxdReviewHtml.FromReviewPage(ReviewPage(false, "<p>Plain words.</p>"));
+
+            Assert.False(spoilers);
+            Assert.Equal("Plain words.", text);
+        }
+
+        [Fact]
+        public void APageWithNoReviewGivesNothing()
+        {
+            Assert.Equal((string.Empty, false), LetterboxdReviewHtml.FromReviewPage("<html><body>Just a Moment...</body></html>"));
+            Assert.Equal((string.Empty, false), LetterboxdReviewHtml.FromReviewPage(null));
+        }
     }
 }

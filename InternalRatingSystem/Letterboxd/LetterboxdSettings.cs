@@ -181,6 +181,9 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
         // admin enabled RetainUnmatchedLetterboxdRows.
         [JsonPropertyName("pendingQueued")]     public int PendingQueued     { get; set; }
         [JsonPropertyName("pendingResolved")]   public int PendingResolved   { get; set; }
+
+        /// <summary>Reviews filled in from Letterboxd review pages by a full sync.</summary>
+        [JsonPropertyName("reviewsAdded")]      public int ReviewsAdded      { get; set; }
     }
 
     /// <summary>

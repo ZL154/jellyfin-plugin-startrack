@@ -191,6 +191,113 @@ namespace Jellyfin.Plugin.InternalRating.Tests
             Assert.True(mine.ContainsSpoilers);
         }
 
+        // ---- the one-off backfill from review pages (full sync) ----
+
+        private readonly Movie _stalker = new()
+        {
+            Id = Guid.Parse("11111111-2222-3333-4444-555555555555"),
+            Name = "Stalker", ProductionYear = 1979, Path = "/library/Stalker (1979).mkv"
+        };
+
+        private LetterboxdSyncService.MovieLookup Library()
+            => new(new[] { _holyMountain, _stalker }, NullLogger.Instance);
+
+        private static LetterboxdDiaryPageRow Row(string title, int year, string slug, double? stars = 5.0, bool hasReview = true)
+            => new(title, year, slug, new DateTime(2026, 12, 6, 0, 0, 0, DateTimeKind.Utc), stars, false, false, hasReview);
+
+        private const string SpoilerPage =
+            "<div data-js-reveal-on-trigger=\"spoiler.reveal\"><p><em>This review may contain spoilers.</em></p>" +
+            "<div class=\"js-review-body\" lang=\"en\"><p><b>From the page.</b></p></div></div>";
+
+        private Task<int> Backfill(Func<string, Task<string?>> fetch, int max = 100, params LetterboxdDiaryPageRow[] rows)
+            => _sync.BackfillReviewsAsync(User, "Zack", rows, Library(), fetch, default, max, TimeSpan.Zero);
+
+        [Fact]
+        public async Task TheBackfillFillsARatingThatHasNoReview()
+        {
+            await _ratings.SaveRatingAsync(Item, User, "Zack", 5.0, null, RatedInStarTrack);
+            var asked = new System.Collections.Generic.List<string>();
+
+            var filled = await Backfill(s => { asked.Add(s); return Task.FromResult<string?>(SpoilerPage); },
+                100, Row("The Holy Mountain", 1973, "the-holy-mountain"));
+
+            var mine = await Mine();
+            Assert.Equal(1, filled);
+            Assert.Equal(new[] { "the-holy-mountain" }, asked);
+            Assert.Equal("<b>From the page.</b>", mine.Review);
+            Assert.True(mine.ContainsSpoilers);
+            Assert.Equal(5.0, mine.Stars);
+            Assert.Equal(RatedInStarTrack, mine.RatedAt);
+        }
+
+        [Fact]
+        public async Task TheBackfillNeverFetchesForAFilmThatAlreadyHasAReview()
+        {
+            await _ratings.SaveRatingAsync(Item, User, "Zack", 5.0, "Written in StarTrack", RatedInStarTrack);
+            var asked = 0;
+
+            var filled = await Backfill(_ => { asked++; return Task.FromResult<string?>(SpoilerPage); },
+                100, Row("The Holy Mountain", 1973, "the-holy-mountain"));
+
+            Assert.Equal(0, filled);
+            Assert.Equal(0, asked);
+            Assert.Equal("Written in StarTrack", (await Mine()).Review);
+        }
+
+        [Fact]
+        public async Task TheBackfillSkipsFilmsNotInTheLibraryAndRowsWithoutAReview()
+        {
+            var asked = 0;
+
+            await Backfill(_ => { asked++; return Task.FromResult<string?>(SpoilerPage); }, 100,
+                Row("Dune", 2021, "dune-2021"),
+                Row("The Holy Mountain", 1973, "the-holy-mountain", hasReview: false));
+
+            Assert.Equal(0, asked);
+        }
+
+        [Fact]
+        public async Task AnUnratedFilmGetsItsReviewInTheDiary()
+        {
+            var filled = await Backfill(_ => Task.FromResult<string?>(SpoilerPage), 100,
+                Row("Stalker", 1979, "stalker", stars: null));
+
+            var entry = Assert.Single(await _diary.GetEntriesAsync(User));
+            Assert.Equal(1, filled);
+            Assert.Equal(_stalker.Id.ToString("N"), entry.ItemId);
+            Assert.Equal("<b>From the page.</b>", entry.Review);
+            Assert.True(entry.ContainsSpoilers);
+        }
+
+        [Fact]
+        public async Task TheBackfillStopsAtItsCapAndTheNextRunPicksUpTheRest()
+        {
+            await _ratings.SaveRatingAsync(Item, User, "Zack", 5.0, null, RatedInStarTrack);
+            var rows = new[] { Row("The Holy Mountain", 1973, "the-holy-mountain"), Row("Stalker", 1979, "stalker", stars: null) };
+            var asked = new System.Collections.Generic.List<string>();
+            Func<string, Task<string?>> fetch = s => { asked.Add(s); return Task.FromResult<string?>(SpoilerPage); };
+
+            Assert.Equal(1, await Backfill(fetch, 1, rows));
+            Assert.Equal(1, await Backfill(fetch, 1, rows));
+            Assert.Equal(0, await Backfill(fetch, 1, rows));
+
+            Assert.Equal(2, asked.Count);
+            Assert.Equal(2, asked.Distinct().Count());   // nothing fetched twice
+        }
+
+        [Fact]
+        public async Task TheBackfillGivesUpAfterThreeFailedFetchesInARow()
+        {
+            var rows = Enumerable.Range(1, 6)
+                .Select(i => Row("Stalker", 1979, "stalker-" + i, stars: null))
+                .ToArray();
+            var asked = 0;
+
+            await Backfill(_ => { asked++; return Task.FromResult<string?>(null); }, 100, rows);
+
+            Assert.Equal(3, asked);
+        }
+
         // ---- the diary copy ----
 
         [Fact]

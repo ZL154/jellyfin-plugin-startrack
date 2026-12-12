@@ -39,6 +39,33 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
         private static readonly Regex AnyTag          = new(@"<(/?)([a-z][a-z0-9]*)\b([^>]*)>", Opts);
         private static readonly Regex Href            = new(@"\bhref\s*=\s*(""([^""]*)""|'([^']*)')", Opts);
 
+        private static readonly Regex ReviewBody   = new(@"<div\b[^>]*\bclass=""js-review-body""[^>]*>(.*?)</div>", Opts | RegexOptions.Singleline);
+        private static readonly Regex SpoilerGuard = new(@"\bdata-js-reveal-on-trigger=""spoiler\.reveal""", Opts);
+
+        /// <summary>
+        /// A member's review page (<c>/{user}/film/{slug}/</c>) in; the review
+        /// and its spoiler flag out, as <see cref="FromLetterboxdHtml"/> gives.
+        /// </summary>
+        /// <remarks>
+        /// The review is the one <c>js-review-body</c> div; Letterboxd's review
+        /// tags include no div, so the first closing div ends it. A spoiler
+        /// review sits inside a wrapper that stays hidden until "I can handle the
+        /// truth" is clicked, and that wrapper is the signal. The page's own edit
+        /// form and meta description mention spoilers on every page, so plain
+        /// text matches would flag them all.
+        /// </remarks>
+        public static (string Text, bool Spoilers) FromReviewPage(string? html)
+        {
+            if (string.IsNullOrWhiteSpace(html)) return (string.Empty, false);
+            var m = ReviewBody.Match(html);
+            if (!m.Success) return (string.Empty, false);
+
+            var (text, _) = FromLetterboxdHtml(m.Groups[1].Value);
+            if (text.Length == 0) return (string.Empty, false);
+            var guard = SpoilerGuard.Match(html);
+            return (text, guard.Success && guard.Index < m.Index);
+        }
+
         /// <summary>Letterboxd HTML in; the review as typed, and whether it is marked as a spoiler, out.</summary>
         /// <returns>An empty string when there is no review (a plain watch, or nothing at all).</returns>
         public static (string Text, bool Spoilers) FromLetterboxdHtml(string? html)
