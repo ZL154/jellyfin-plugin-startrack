@@ -364,7 +364,7 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
                 Diary = diary
                     .OrderByDescending(e => e.WatchedAt)
                     .Take(200)
-                    .Select(e => new MemberDiaryDto { ItemId = e.ItemId, WatchedAt = e.WatchedAt, Stars = e.Stars, Rewatch = e.Rewatch, Review = e.Review })
+                    .Select(e => new MemberDiaryDto { ItemId = e.ItemId, WatchedAt = e.WatchedAt, Stars = e.Stars, Rewatch = e.Rewatch, Review = e.Review, ContainsSpoilers = e.ContainsSpoilers })
                     .ToList(),
                 Watchlist = watchlist.Select(w => new MemberItemDto { ItemId = w.ItemId, AddedAt = w.AddedAt }).ToList(),
                 Likes     = likes.Select(l => new MemberItemDto { ItemId = l.ItemId, AddedAt = l.LikedAt }).ToList()
@@ -521,7 +521,8 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
                     WatchedAt = d.WatchedAt,
                     Stars     = d.Stars,
                     Rewatch   = d.Rewatch,
-                    Review    = d.Review
+                    Review    = d.Review,
+                    ContainsSpoilers = d.ContainsSpoilers
                 })
                 .ToList();
             return Ok(rows);
@@ -540,6 +541,7 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
             [JsonPropertyName("stars")]     public double? Stars { get; set; }
             [JsonPropertyName("rewatch")]   public bool Rewatch { get; set; }
             [JsonPropertyName("review")]    public string? Review { get; set; }
+            [JsonPropertyName("containsSpoilers")] public bool ContainsSpoilers { get; set; }
         }
 
         // Activity feed: chronological union of (rating + diary entry) events
@@ -627,7 +629,7 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
                         Kind = hasReview ? "review" : "diary",
                         UserId = idStr, UserName = uname, HasImage = uimg,
                         ItemId = d.ItemId, When = d.WatchedAt, Stars = d.Stars,
-                        Rewatch = d.Rewatch, Review = d.Review
+                        Rewatch = d.Rewatch, Review = d.Review, ContainsSpoilers = d.ContainsSpoilers
                     };
                     if (!perUserBest.TryGetValue(key, out var existing))
                     {
@@ -1270,7 +1272,7 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
                     otd.Add(new MemberDiaryDto
                     {
                         ItemId = d.ItemId, WatchedAt = d.WatchedAt,
-                        Stars = d.Stars, Rewatch = d.Rewatch, Review = d.Review
+                        Stars = d.Stars, Rewatch = d.Rewatch, Review = d.Review, ContainsSpoilers = d.ContainsSpoilers
                     });
                 }
             }
@@ -1602,6 +1604,7 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
             [JsonPropertyName("stars")]     public double? Stars { get; set; }
             [JsonPropertyName("rewatch")]   public bool Rewatch { get; set; }
             [JsonPropertyName("review")]    public string? Review { get; set; }
+            [JsonPropertyName("containsSpoilers")] public bool ContainsSpoilers { get; set; }
         }
 
         public sealed class MemberItemDto

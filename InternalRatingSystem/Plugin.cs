@@ -99,7 +99,7 @@ namespace Jellyfin.Plugin.InternalRating
             // Every rating write, from every path, lands on any unrated diary
             // row for that film. And repair the rows written before this hook
             // existed, once, in the background.
-            Repository.RatingSaved += (userId, itemId, stars, review) => Diary.ApplyRatingAsync(userId, itemId, stars, review);
+            Repository.RatingSaved += (userId, itemId, stars, review, spoilers) => Diary.ApplyRatingAsync(userId, itemId, stars, review, spoilers);
             _ = Task.Run(async () =>
             {
                 try

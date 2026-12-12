@@ -137,7 +137,7 @@ namespace Jellyfin.Plugin.InternalRating.Tests
             using var paths = new TestPaths();
             var ratings = new RatingRepository(paths);
             var diary = new DiaryRepository(paths);
-            ratings.RatingSaved += (u, i, st, rv) => diary.ApplyRatingAsync(u, i, st, rv);
+            ratings.RatingSaved += (u, i, st, rv, sp) => diary.ApplyRatingAsync(u, i, st, rv, sp);
             await diary.AddEntryAsync(User, new DiaryEntry { ItemId = Item, WatchedAt = PlaybackAt, Stars = null });
 
             await ratings.SaveRatingAsync(Item, User, "Zack", 4.0);

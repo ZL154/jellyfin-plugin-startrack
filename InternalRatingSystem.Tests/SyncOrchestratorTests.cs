@@ -25,7 +25,7 @@ namespace Jellyfin.Plugin.InternalRating.Tests
         // Records of SaveRatingAsync calls for assertion.
         public List<(string itemId, string userId, string userName, double stars, string? review, DateTime? ratedAt)> Saves { get; } = new();
 
-        public Task SaveRatingAsync(string itemId, string userId, string userName, double stars, string? review, DateTime? ratedAt)
+        public Task SaveRatingAsync(string itemId, string userId, string userName, double stars, string? review, DateTime? ratedAt, bool? containsSpoilers = null)
         {
             _data[(userId, itemId)] = stars;
             Saves.Add((itemId, userId, userName, stars, review, ratedAt));

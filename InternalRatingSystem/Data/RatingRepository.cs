@@ -30,7 +30,12 @@ namespace Jellyfin.Plugin.InternalRating.Data
     public interface IRatingSink
     {
         /// <summary>Inserts or replaces a user's rating for an item.</summary>
-        Task SaveRatingAsync(string itemId, string userId, string userName, double stars, string? review, DateTime? ratedAt);
+        /// <remarks>
+        /// <paramref name="containsSpoilers"/> left null keeps the stored flag while
+        /// the review text is unchanged, so a writer that re-saves a rating and
+        /// keeps its review (every import does) cannot silently un-spoiler it.
+        /// </remarks>
+        Task SaveRatingAsync(string itemId, string userId, string userName, double stars, string? review, DateTime? ratedAt, bool? containsSpoilers = null);
 
         /// <summary>
         /// Returns the current star value for the given user+item, or <c>null</c>
@@ -95,6 +100,7 @@ namespace Jellyfin.Plugin.InternalRating.Data
                             ItemId  = kv.Key,
                             Stars   = r.Stars,
                             Review  = r.Review,
+                            ContainsSpoilers = r.ContainsSpoilers,
                             RatedAt = r.RatedAt
                         }))
                     .OrderByDescending(x => x.RatedAt)
@@ -134,6 +140,7 @@ namespace Jellyfin.Plugin.InternalRating.Data
                         UserName = r.UserName,
                         Stars    = r.Stars,
                         Review   = r.Review,
+                        ContainsSpoilers = r.ContainsSpoilers,
                         RatedAt  = r.RatedAt
                     }))
                     .OrderByDescending(x => x.RatedAt)
@@ -155,7 +162,7 @@ namespace Jellyfin.Plugin.InternalRating.Data
         /// writer was how it came to be done in one, behind an unrelated
         /// setting. One hook at the one choke point instead.
         /// </summary>
-        public event Func<string, string, double, string?, Task>? RatingSaved;
+        public event Func<string, string, double, string?, bool, Task>? RatingSaved;
 
         /// <summary>Inserts or replaces a user's rating for an item.</summary>
         public Task SaveRatingAsync(string itemId, string userId, string userName, double stars, string? review = null)
@@ -169,8 +176,10 @@ namespace Jellyfin.Plugin.InternalRating.Data
         /// ratings keep their original Letterboxd date and sort correctly,
         /// instead of all clustering at "now".
         /// </summary>
-        public async Task SaveRatingAsync(string itemId, string userId, string userName, double stars, string? review, DateTime? ratedAt)
+        public async Task SaveRatingAsync(string itemId, string userId, string userName, double stars, string? review, DateTime? ratedAt, bool? containsSpoilers = null)
         {
+            var text = string.IsNullOrWhiteSpace(review) ? null : review.Trim();
+            bool spoilers;
             await _lock.WaitAsync().ConfigureAwait(false);
             try
             {
@@ -178,12 +187,17 @@ namespace Jellyfin.Plugin.InternalRating.Data
                 var existing = ratings.FirstOrDefault(r => r.UserId == userId);
                 if (existing != null) ratings.Remove(existing);
 
+                // No review, no spoilers. Not told: keep the flag while the text is the same.
+                spoilers = text != null && (containsSpoilers
+                    ?? (existing != null && existing.ContainsSpoilers && string.Equals(existing.Review, text, StringComparison.Ordinal)));
+
                 ratings.Add(new StoredRating
                 {
                     UserId   = userId,
                     UserName = userName,
                     Stars    = stars,
-                    Review   = string.IsNullOrWhiteSpace(review) ? null : review.Trim(),
+                    Review   = text,
+                    ContainsSpoilers = spoilers,
                     RatedAt  = ratedAt ?? DateTime.UtcNow
                 });
 
@@ -195,7 +209,7 @@ namespace Jellyfin.Plugin.InternalRating.Data
             var handler = RatingSaved;
             if (handler != null)
             {
-                try { await handler(userId, itemId, stars, review).ConfigureAwait(false); }
+                try { await handler(userId, itemId, stars, review, spoilers).ConfigureAwait(false); }
                 catch { /* a diary write must never fail the rating itself */ }
             }
         }
@@ -315,6 +329,7 @@ namespace Jellyfin.Plugin.InternalRating.Data
                         UserName = r.UserName,
                         Stars    = r.Stars,
                         Review   = r.Review,
+                        ContainsSpoilers = r.ContainsSpoilers,
                         RatedAt  = r.RatedAt
                     })
                     .ToList()
@@ -364,6 +379,7 @@ namespace Jellyfin.Plugin.InternalRating.Data
             [JsonPropertyName("userName")] public string   UserName { get; set; } = string.Empty;
             [JsonPropertyName("stars")]    public double   Stars    { get; set; }
             [JsonPropertyName("review")]   public string?  Review   { get; set; }
+            [JsonPropertyName("containsSpoilers")] public bool ContainsSpoilers { get; set; }
             [JsonPropertyName("ratedAt")]  public DateTime RatedAt  { get; set; }
         }
     }

@@ -35,6 +35,10 @@ namespace Jellyfin.Plugin.InternalRating.Models
         [JsonPropertyName("review")]
         public string? Review { get; set; }
 
+        /// <summary>The author marked the review as containing spoilers (one flag per review, as on Letterboxd).</summary>
+        [JsonPropertyName("containsSpoilers")]
+        public bool ContainsSpoilers { get; set; }
+
         [JsonPropertyName("ratedAt")]
         public DateTime RatedAt { get; set; }
     }
@@ -50,6 +54,10 @@ namespace Jellyfin.Plugin.InternalRating.Models
 
         [JsonPropertyName("review")]
         public string? Review { get; set; }
+
+        /// <summary>The author marked the review as containing spoilers (one flag per review, as on Letterboxd).</summary>
+        [JsonPropertyName("containsSpoilers")]
+        public bool ContainsSpoilers { get; set; }
 
         [JsonPropertyName("ratedAt")]
         public DateTime RatedAt { get; set; }
@@ -72,6 +80,10 @@ namespace Jellyfin.Plugin.InternalRating.Models
 
         [JsonPropertyName("review")]
         public string? Review { get; set; }
+
+        /// <summary>The author marked the review as containing spoilers (one flag per review, as on Letterboxd).</summary>
+        [JsonPropertyName("containsSpoilers")]
+        public bool ContainsSpoilers { get; set; }
 
         [JsonPropertyName("ratedAt")]
         public DateTime RatedAt { get; set; }

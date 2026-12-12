@@ -16,6 +16,7 @@ namespace Jellyfin.Plugin.InternalRating.Models
         [JsonPropertyName("watchedAt")] public DateTime WatchedAt { get; set; }
         [JsonPropertyName("stars")]     public double? Stars     { get; set; } // null = watched but not rated
         [JsonPropertyName("review")]    public string? Review    { get; set; }
+        [JsonPropertyName("containsSpoilers")] public bool ContainsSpoilers { get; set; }
         [JsonPropertyName("rewatch")]   public bool    Rewatch   { get; set; }
     }
 
@@ -39,6 +40,7 @@ namespace Jellyfin.Plugin.InternalRating.Models
         public DateTime? WatchedAt { get; set; }
         public double?  Stars     { get; set; }
         public string?  Review    { get; set; }
+        public bool?    ContainsSpoilers { get; set; }
         public bool?    Rewatch   { get; set; }
     }
 }

@@ -61,6 +61,7 @@ namespace Jellyfin.Plugin.InternalRating.Data
                         WatchedAt = e.WatchedAt,
                         Stars     = e.Stars,
                         Review    = e.Review,
+                        ContainsSpoilers = e.ContainsSpoilers,
                         Rewatch   = e.Rewatch
                     })
                     .ToList();
@@ -161,7 +162,11 @@ namespace Jellyfin.Plugin.InternalRating.Data
                         if (placeholder != null)
                         {
                             placeholder.Stars   = e.Stars;
-                            placeholder.Review  = string.IsNullOrWhiteSpace(placeholder.Review) ? e.Review : placeholder.Review;
+                            if (string.IsNullOrWhiteSpace(placeholder.Review))
+                            {
+                                placeholder.Review           = e.Review;
+                                placeholder.ContainsSpoilers = e.ContainsSpoilers;
+                            }
                             placeholder.Rewatch = placeholder.Rewatch || e.Rewatch;
                             changed++;
                             continue;
@@ -194,7 +199,7 @@ namespace Jellyfin.Plugin.InternalRating.Data
         /// deciding whether an IMPORTED rated row is a duplicate of an existing
         /// rated one; that is a different question.
         /// </summary>
-        public async Task<int> ApplyRatingAsync(string userId, string itemId, double stars, string? review)
+        public async Task<int> ApplyRatingAsync(string userId, string itemId, double stars, string? review, bool containsSpoilers = false)
         {
             await _lock.WaitAsync().ConfigureAwait(false);
             try
@@ -205,7 +210,11 @@ namespace Jellyfin.Plugin.InternalRating.Data
                 {
                     if (e.Stars is not null || !string.Equals(e.ItemId, itemId, StringComparison.OrdinalIgnoreCase)) continue;
                     e.Stars = stars;
-                    if (string.IsNullOrWhiteSpace(e.Review) && !string.IsNullOrWhiteSpace(review)) e.Review = review.Trim();
+                    if (string.IsNullOrWhiteSpace(e.Review) && !string.IsNullOrWhiteSpace(review))
+                    {
+                        e.Review           = review.Trim();
+                        e.ContainsSpoilers = containsSpoilers;
+                    }
                     n++;
                 }
                 if (n > 0) await SaveAsync().ConfigureAwait(false);

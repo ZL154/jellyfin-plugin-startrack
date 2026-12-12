@@ -80,6 +80,7 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
                 WatchedAt = watchedAt,
                 Stars     = req.Stars,
                 Review    = string.IsNullOrWhiteSpace(req.Review) ? null : req.Review.Trim(),
+                ContainsSpoilers = !string.IsNullOrWhiteSpace(req.Review) && req.ContainsSpoilers == true,
                 Rewatch   = req.Rewatch ?? seenBefore
             };
             var saved = await _repo.AddEntryAsync(userId.Value.ToString("N"), entry).ConfigureAwait(false);

@@ -158,11 +158,12 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
             }
 
             var userName = GetCurrentUserName();
-            await _repository.SaveRatingAsync(itemId, userId.Value.ToString("N"), userName, request.Stars, request.Review)
+            await _repository.SaveRatingAsync(itemId, userId.Value.ToString("N"), userName, request.Stars, request.Review,
+                    ratedAt: null, containsSpoilers: request.ContainsSpoilers)
                 .ConfigureAwait(false);
 
             MirrorNativeRating(userId.Value, itemId, request.Stars);
-            await MaybeLogDiaryAsync(userId.Value.ToString("N"), itemId, request.Stars, request.Review).ConfigureAwait(false);
+            await MaybeLogDiaryAsync(userId.Value.ToString("N"), itemId, request.Stars, request.Review, request.ContainsSpoilers == true).ConfigureAwait(false);
 
             _logger.LogInformation("[StarTrack] {User} rated {Item}: {Stars}★", userName, itemId, request.Stars);
             return Ok();
@@ -179,7 +180,7 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
         ///
         /// Same-day guard so re-rating or editing a review cannot stack entries.
         /// </summary>
-        private async Task MaybeLogDiaryAsync(string userKey, string itemId, double stars, string? review)
+        private async Task MaybeLogDiaryAsync(string userKey, string itemId, double stars, string? review, bool containsSpoilers)
         {
             try
             {
@@ -216,6 +217,7 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
                     WatchedAt = DateTime.UtcNow,
                     Stars     = stars,
                     Review    = string.IsNullOrWhiteSpace(review) ? null : review.Trim(),
+                    ContainsSpoilers = !string.IsNullOrWhiteSpace(review) && containsSpoilers,
                     Rewatch   = rewatch
                 }).ConfigureAwait(false);
             }

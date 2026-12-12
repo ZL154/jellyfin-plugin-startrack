@@ -16,5 +16,13 @@ namespace Jellyfin.Plugin.InternalRating.Models
         [MaxLength(10000)]
         [JsonPropertyName("review")]
         public string? Review { get; set; }
+
+        /// <summary>
+        /// The review contains spoilers (one flag per review, as on Letterboxd).
+        /// Left out, as an older cached widget does, the stored flag is kept
+        /// while the review text is unchanged.
+        /// </summary>
+        [JsonPropertyName("containsSpoilers")]
+        public bool? ContainsSpoilers { get; set; }
     }
 }
