@@ -803,6 +803,8 @@
             '.ir-rv blockquote{margin:4px 0!important;padding:2px 0 2px 10px!important;border-left:3px solid rgba(244,196,48,.45)!important;color:rgba(255,255,255,.75)!important;font-style:normal!important}',
             '.ir-rv a{color:#f4c430!important;text-decoration:underline!important}',
             '.ir-rv b,.ir-rv strong{font-weight:700!important}.ir-rv i,.ir-rv em{font-style:italic!important}',
+            // The widget's own !important display rules beat the hidden attribute.
+            '.ir-spoil-body[hidden]{display:none!important}',
             '.ir-spoil-note{color:rgba(255,255,255,.45)!important;font-style:italic!important}',
             '.ir-spoil-show{background:none!important;border:1px solid rgba(244,196,48,.45)!important;border-radius:10px!important;color:#f4c430!important;font-size:.85em!important;padding:1px 8px!important;cursor:pointer!important;margin-left:2px!important}',
             '.ir-spoil-show:hover,.ir-spoil-show:focus{background:rgba(244,196,48,.12)!important;outline:none!important}',
