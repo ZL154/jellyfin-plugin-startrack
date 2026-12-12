@@ -308,7 +308,7 @@ namespace Jellyfin.Plugin.InternalRating.ExternalSync.Providers
                 var url = $"{baseUrl}/api/v1/media/{type}/?limit={PageSize}&offset={offset}";
 
                 using var resp = await SendAsync(HttpMethod.Get, url, baseUrl, apiToken, body: null, ct).ConfigureAwait(false);
-                resp.EnsureSuccessStatusCode();
+                if (!resp.IsSuccessStatusCode) throw ReadFailure(resp.StatusCode, baseUrl, type);
                 var json = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
 
                 List<YamtrackMedia> rows;
@@ -342,6 +342,48 @@ namespace Jellyfin.Plugin.InternalRating.ExternalSync.Providers
             }
 
             return all;
+        }
+
+        /// <summary>
+        /// Turns a failed read into something the user can act on.
+        /// </summary>
+        /// <remarks>
+        /// [#35] The sync status line is where a user actually reads this, and
+        /// "Response status code does not indicate success: 404 (Not Found)"
+        /// tells them nothing. The 404 in particular has one overwhelmingly
+        /// likely cause, confirmed by running a real server: Yamtrack's REST
+        /// API is NOT in the released build. ghcr.io/fuzzygrim/yamtrack:latest
+        /// was 0.26.3 when this was written and serves no /api/ route at all,
+        /// with neither DRF nor django-ninja installed. The /api/v1/media/
+        /// endpoints this provider speaks to exist in the dev branch's
+        /// openapi.yaml and in forks built from it, such as the Floppy that
+        /// #35 was reported against. So a 404 here almost always means "this
+        /// Yamtrack has no API", not "something broke", and saying so saves
+        /// somebody the hour it took to find out.
+        /// </remarks>
+        private static InvalidOperationException ReadFailure(HttpStatusCode code, string baseUrl, string type)
+        {
+            if (code == HttpStatusCode.NotFound)
+            {
+                return new InvalidOperationException(
+                    $"{baseUrl} has no Yamtrack API at /api/v1/media/{type}/ (404). Yamtrack's REST API is " +
+                    "not part of a released Yamtrack: the current published build serves no /api/ route, so " +
+                    "only a dev build or a fork that ships one (Floppy, for example) can be synced to. " +
+                    "Nothing was written.");
+            }
+
+            if (code == HttpStatusCode.Unauthorized || code == HttpStatusCode.Forbidden)
+            {
+                return new InvalidOperationException(
+                    $"Yamtrack at {baseUrl} refused the API token ({(int)code}). StarTrack tried it as " +
+                    "Bearer, as Token and as X-API-Key, and all three were rejected, so the token itself is " +
+                    "most likely wrong or expired. Nothing was written.");
+            }
+
+            return new InvalidOperationException(
+                $"Yamtrack at {baseUrl} answered {(int)code} when StarTrack read your {type} list. " +
+                "Nothing was written, because writing without knowing what is already there is what " +
+                "created forty thousand duplicate rows in #35.");
         }
 
         /// <summary>

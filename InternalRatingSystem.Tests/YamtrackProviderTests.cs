@@ -407,6 +407,58 @@ namespace Jellyfin.Plugin.InternalRating.Tests
                 () => p.PullRatingsAsync(ConnWith(), CancellationToken.None));
         }
 
+        // --------------------------------------------------------------------
+        // What the user is actually told.
+        //
+        // The sync status line shows provider.error verbatim, so the exception
+        // message IS the user interface here. A real Yamtrack was stood up to
+        // find out what the common failure looks like, and it turned out to be
+        // a 404 on every /api/ route: the published build ships no REST API at
+        // all. "404 (Not Found)" sends somebody hunting for a typo in a URL
+        // that is perfectly correct.
+        // --------------------------------------------------------------------
+
+        [Fact]
+        public async Task A404SaysTheBuildHasNoApiRatherThanJustNotFound()
+        {
+            var h = new Recorder(_ => Json("<html>not found</html>", HttpStatusCode.NotFound));
+            var p = new YamtrackProvider(new HttpClient(h));
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => p.PullRatingsAsync(ConnWith(), CancellationToken.None));
+
+            Assert.Contains("no Yamtrack API", ex.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("not part of a released Yamtrack", ex.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("http://yamtrack.local", ex.Message, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task ARejectedTokenSaysSoInsteadOfNamingTheApi()
+        {
+            var h = new Recorder(_ => Json("{\"detail\":\"nope\"}", HttpStatusCode.Unauthorized));
+            var p = new YamtrackProvider(new HttpClient(h));
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => p.PullRatingsAsync(ConnWith(), CancellationToken.None));
+
+            Assert.Contains("refused the API token", ex.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("no Yamtrack API", ex.Message, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public async Task A404OnTheReadMeansNothingIsWritten()
+        {
+            // The whole point of failing loud: #35's damage was done by WRITES
+            // that followed a read the provider had quietly given up on.
+            var h = new Recorder(_ => Json("<html>not found</html>", HttpStatusCode.NotFound));
+            var p = new YamtrackProvider(new HttpClient(h));
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => p.PushRatingsAsync(ConnWith(), new[] { Rating(550) }, CancellationToken.None));
+
+            Assert.DoesNotContain(h.Calls, c => c.Method == HttpMethod.Post.Method || c.Method == "PATCH");
+        }
+
         [Fact]
         public async Task PullRatingsAsync_ParsesMoviesAndShows()
         {
