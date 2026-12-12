@@ -61,6 +61,8 @@ A fix release, almost all of it reported by people using StarTrack.
 - **Half-star ratings** (0.5 – 5★) per item, per user
 - **Rate movies, series, seasons and episodes** - seasons were added in 1.7.0 and behave like any other item: panel, badge, Top 4 slot and type tab
 - **Written reviews** with an admin-configurable limit from 1 to 10,000 characters
+- **Letterboxd-style formatting** - **bold**, *italics*, quotes and links, from a toolbar over the review box (or Ctrl+B / Ctrl+I), with a Preview button. Reviews use the same tags as Letterboxd's own review box, so a review reads the same in both places. Only those tags ever render; everything else in a review shows as text, and links open in a new tab
+- **Spoiler reviews** - tick *Contains spoilers* and other members see "This review contains spoilers" with a **Show** button, everywhere the review appears. You always see your own, marked with a Spoilers tag
 - **Canonical community badge** displayed once on each detail page; click it to open the rating panel
 - **Compact badge mode** - show only the rating while keeping the full StarTrack label and count in the tooltip
 - **Per-user breakdown** - expandable list of every user's score and review on the detail panel
@@ -129,6 +131,8 @@ The CSV route is offered first and is what most people should use. Automatic pus
 - **Import Top 4** button reads your Letterboxd profile's "favourite films" section, year included, so "Heat" is the right Heat
 - **Imports never overwrite what they do not carry** - a review you wrote here, or the date you rated something, survives every import; a like is dated by the viewing it belongs to, not the moment of import; a library with two copies of a film gets the rating on the copy you already rated
 - **Translated titles match** - a film your library shows under a translated title matches Letterboxd under its original one, in both directions
+- **Reviews come across** - a review you write on Letterboxd arrives with your rating, formatting and spoiler flag included, through Sync now and the hourly sync. A film not in your library yet keeps its review in the waiting list until it arrives. **Sync everything** also fills in older reviews from your review pages (up to 100 per run; run it again for more). A review you already wrote in StarTrack is never replaced
+- **The spoiler flag goes back too** - diary logging sends a review's *Contains spoilers* setting to Letterboxd
 
 #### Cloudflare, and FlareSolverr
 
@@ -190,7 +194,7 @@ Letterboxd does not do television and Serializd does not do film, so the two tog
 | Runs | Hourly, or Sync now | Hourly, or Push now |
 
 - **Seasons are the point.** A season is Serializd's native unit the way a film is Letterboxd's, and roughly two thirds of a real diary is season entries. StarTrack grew season ratings to match, so nothing is dropped in either direction
-- **Ratings, and reviews if you want them.** Serializd only keeps review text on a *log* entry, so a rating carrying a review is sent as a log; a bare rating stays a rating and creates no diary noise
+- **Ratings, and reviews if you want them.** Serializd only keeps review text on a *log* entry, so a rating carrying a review is sent as a log; a bare rating stays a rating and creates no diary noise. Serializd shows formatting tags literally, so a review goes over as plain text, with its spoiler flag
 - **Newest wins on import** - a rewatched season appears in the diary more than once, and StarTrack keeps the most recent opinion rather than whichever entry happened to arrive last
 - **Watch logs with no rating are skipped** rather than imported as zero stars, which would invent a rating you never gave
 - **Specials are left out** - Serializd numbers season 0 differently, and filing an episode under the wrong season is worse than not filing it
@@ -448,7 +452,7 @@ StarTrack badge should appear, and clicking either should open the rating panel.
 ### Rating controls (detail page)
 A floating pill appears at the bottom-right of every Movie / Series / Season / Episode detail page. StarTrack also places one clickable badge alongside Jellyfin's native ratings. Click either control - or focus it with a keyboard/TV D-pad and press Enter/OK - to:
 - Set your rating (half-star precision)
-- Optionally write a review
+- Optionally write a review, with bold, italics, quotes and links, and mark it as containing spoilers
 - See the community average and per-user breakdown
 - One-click **❤ like**, **☆ watchlist**, **★ pin to Top 4**, or **+ add to a list**
 
@@ -533,7 +537,7 @@ All endpoints are under `/Plugins/StarTrack/`. Every endpoint requires Jellyfin 
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/Ratings/{itemId}` | Average + every user's rating and review |
-| `POST` | `/Ratings/{itemId}` | Submit / update your rating `{"stars":4,"review":"..."}` |
+| `POST` | `/Ratings/{itemId}` | Submit / update your rating `{"stars":4,"review":"...","containsSpoilers":false}` |
 | `DELETE` | `/Ratings/{itemId}` | Remove your rating |
 | `GET` | `/MyRatings?limit=N` | All your rated items, newest first |
 | `GET` | `/Recent?limit=N` | Recent ratings across all users |
