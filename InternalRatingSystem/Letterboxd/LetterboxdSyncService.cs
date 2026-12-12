@@ -1446,13 +1446,12 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
                 });
 
                 var stars = Math.Clamp(entry.Rating!.Value, 0.5, 5.0);
-                var existing = await _ratingRepo.GetRatingsAsync(itemIdStr).ConfigureAwait(false);
-                var userHad  = existing.UserRatings?.Any(r => r.UserId == userId) == true;
-
-                await _ratingRepo.SaveRatingAsync(itemIdStr, userId, userName, stars).ConfigureAwait(false);
-
-                if (userHad) result.Updated++;
-                else         result.Imported++;
+                switch (await ApplyRssRatingAsync(itemIdStr, userId, userName, stars).ConfigureAwait(false))
+                {
+                    case RssRatingOutcome.Imported: result.Imported++; break;
+                    case RssRatingOutcome.Updated:  result.Updated++;  break;
+                    default:                        result.Skipped++;  break;
+                }
 
                 // If the user also liked this film on Letterboxd, mirror
                 // the like into StarTrack. AddLikeAsync is idempotent so
@@ -2112,6 +2111,42 @@ namespace Jellyfin.Plugin.InternalRating.Letterboxd
         // ============================================================= //
         // RSS PARSING
         // ============================================================= //
+
+        /// <summary>What <see cref="ApplyRssRatingAsync"/> did with one feed entry's rating.</summary>
+        internal enum RssRatingOutcome { Imported, Updated, Skipped }
+
+        /// <summary>
+        /// Writes one RSS feed entry's rating without destroying what the feed
+        /// does not carry.
+        /// </summary>
+        /// <remarks>
+        /// A rating record is replaced whole, so the RSS sync used to delete a
+        /// review written in StarTrack, and reset the date it was rated to "now",
+        /// the moment the same film appeared in the member's Letterboxd feed.
+        /// With push and diary logging on, that included entries StarTrack had
+        /// just pushed itself. The CSV import was fixed for this long ago; this
+        /// is the same rule for the RSS path:
+        ///   * not rated here yet: import the stars;
+        ///   * same stars: nothing new was rated, so nothing is written;
+        ///   * different stars: take them, and keep the review.
+        /// </remarks>
+        internal async Task<RssRatingOutcome> ApplyRssRatingAsync(string itemId, string userId, string userName, double stars)
+        {
+            var existing = await _ratingRepo.GetRatingsAsync(itemId).ConfigureAwait(false);
+            var mine     = existing.UserRatings?.FirstOrDefault(r => r.UserId == userId);
+
+            if (mine == null)
+            {
+                await _ratingRepo.SaveRatingAsync(itemId, userId, userName, stars).ConfigureAwait(false);
+                return RssRatingOutcome.Imported;
+            }
+
+            if (Math.Abs(mine.Stars - stars) < 0.01)
+                return RssRatingOutcome.Skipped;
+
+            await _ratingRepo.SaveRatingAsync(itemId, userId, userName, stars, mine.Review, null).ConfigureAwait(false);
+            return RssRatingOutcome.Updated;
+        }
 
         private sealed class LetterboxdRssEntry
         {
