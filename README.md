@@ -7,7 +7,7 @@
 ![Jellyfin](https://img.shields.io/badge/Jellyfin-10.11%20%7C%2012-CC0000?style=for-the-badge&labelColor=0d0d0d&logo=jellyfin&logoColor=white)
 ![.NET](https://img.shields.io/badge/.NET-9%20%7C%2010-CC0000?style=for-the-badge&labelColor=0d0d0d&logo=dotnet&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-CC0000?style=for-the-badge&labelColor=0d0d0d)
-![Version](https://img.shields.io/badge/Version-1.8.2-CC0000?style=for-the-badge&labelColor=0d0d0d)
+![Version](https://img.shields.io/badge/Version-1.8.3-CC0000?style=for-the-badge&labelColor=0d0d0d)
 
 **Letterboxd-style ratings, watchlist, lists & social layer for Jellyfin**
 
@@ -29,7 +29,7 @@
 - [Data storage](#data-storage)
 - [Building from source](#building-from-source)
 - [Contributing](#contributing)
-- [Changelog](#changelog) - release notes from 1.8.1 back to 1.4
+- [Changelog](#changelog) - release notes from 1.8.2 back to 1.4
 - [Support the project](#-support-the-project)
 - [License](#license)
 
@@ -45,23 +45,17 @@ Designed to integrate cleanly with modern Jellyfin setups: desktop, mobile, TV/w
 
 ## Features
 
-### 🆕 New in 1.8.2
+### 🆕 New in 1.8.3
 
-**Your ratings survive a file replacement**
-
-- **A Radarr or Sonarr upgrade no longer loses everything you stored about a film** ([#32](https://github.com/ZL154/jellyfin-plugin-startrack/issues/32)). Jellyfin builds an item's id from its file path, so replacing a file removed the item and re-added it under a new id - and every rating, diary entry, watchlist and list entry stayed behind on an id nothing points at any more. StarTrack now records what each stored id refers to (Tmdb / Imdb / Tvdb, plus season and episode numbers) and reattaches them to the replacement within about half a minute of the scan. It never matches on a title: an item with no provider ids stays where it is, and if two candidates could be the right one, nothing moves and it says so in the log. Thanks @mysticalsoap, who reported it and wrote the fix.
+A fix release, almost all of it reported by people using StarTrack.
 
 **Fixes**
 
-- **The post-playback rating prompt works on Jellyfin 12 again** ([#34](https://github.com/ZL154/jellyfin-plugin-startrack/issues/34)). Jellyfin 12 keeps the player's OSD in the page for the whole session instead of building it when playback starts, so StarTrack thought something was playing from the first time you opened the player until you reloaded - and the prompt only appears when playback *stops*. It now checks whether the player is actually on screen.
-- **Removing a rating asks first** ([#29](https://github.com/ZL154/jellyfin-plugin-startrack/issues/29)). It used to delete the rating and its review on one click, with no undo.
-- **Un-like from the Liked view, and remove a film from a list inside that list** ([#29](https://github.com/ZL154/jellyfin-plugin-startrack/issues/29)) - both previously meant opening the film, or in the list's case deleting the whole list. The rating panel also gained **+ add to a list**.
-- **The hover on the first card of each row is no longer clipped** ([#29](https://github.com/ZL154/jellyfin-plugin-startrack/issues/29)), worst in Liked where the top was cut too. The scrolling area clips on both axes and the first card sat exactly on its edge.
-- **The language button and the list view's buttons line up** ([#29](https://github.com/ZL154/jellyfin-plugin-startrack/issues/29)).
-
-**New**
-
-- **The floating Rate pill can be turned off entirely** ([#30](https://github.com/ZL154/jellyfin-plugin-startrack/discussions/30)): *Everywhere* (default), *Movie / TV detail pages only*, or *Never*. Under *Never* the badge on a rated item still opens the rating panel. Thanks @mysticalsoap.
+- **The rating prompt keeps up with a binge** ([#34](https://github.com/ZL154/jellyfin-plugin-startrack/issues/34)). When the next episode autoplays, StarTrack now asks about the episode that just finished, by name (*Series - S01E02 Title*), instead of asking nothing, or asking about the episode you have just started. If a prompt is still on screen the next one waits its turn, so none are skipped, and while an episode is playing the prompt does not take the TV remote's focus. Thanks @autolusi.
+- **Yamtrack sync stopped creating duplicates** ([#35](https://github.com/ZL154/jellyfin-plugin-startrack/issues/35)). It added every film again on every ten-minute sync, roughly ten copies of each over two days, all filed as *Planning*. It now reads what Yamtrack already tracks, updates those entries, adds only the rest, marks rated titles *Completed* and keeps half stars. If it cannot read your Yamtrack it writes nothing and says why. Native Yamtrack sync needs a Yamtrack with a REST API, which the published Yamtrack image does not ship yet (dev builds and forks such as Floppy do); against the published one, sync now says exactly that, and the CSV export below still works with any version. Thanks @captmaltese.
+- **Films in a translated library match under their original title** ([#36](https://github.com/ZL154/jellyfin-plugin-startrack/issues/36)). A film Jellyfin shows as *Cadena perpetua* now matches Letterboxd's *The Shawshank Redemption*: imports accept either title, and the Letterboxd push, exports and the sync services send the original. Thanks @freakens.
+- **StarTrack no longer breaks your server's API documentation.** Since 1.2.0 one of its type names clashed with one of Jellyfin's, which made `/api-docs/openapi.json` fail for the whole server, and with it Swagger and anything else that reads it. Nothing in StarTrack itself misbehaved, which is why it went unnoticed. If that page still fails after updating, another plugin is responsible, and the server log names it.
+- **An expired Trakt login says so.** When Trakt will not renew StarTrack's saved login, the Trakt card now tells you to reconnect Trakt, instead of showing *400 (Bad Request)* on every sync.
 
 ### ⭐ Ratings & reviews
 - **Half-star ratings** (0.5 – 5★) per item, per user
@@ -134,6 +128,7 @@ The CSV route is offered first and is what most people should use. Automatic pus
 - **Hourly auto-sync** scheduled task for every user with a Letterboxd username configured
 - **Import Top 4** button reads your Letterboxd profile's "favourite films" section, year included, so "Heat" is the right Heat
 - **Imports never overwrite what they do not carry** - a review you wrote here, or the date you rated something, survives every import; a like is dated by the viewing it belongs to, not the moment of import; a library with two copies of a film gets the rating on the copy you already rated
+- **Translated titles match** - a film your library shows under a translated title matches Letterboxd under its original one, in both directions
 
 #### Cloudflare, and FlareSolverr
 
@@ -206,11 +201,11 @@ Letterboxd does not do television and Serializd does not do film, so the two tog
 Season ratings stay between StarTrack and Serializd. Trakt, Simkl, Yamtrack and Letterboxd have no concept of rating a season, so seasons are deliberately withheld from them rather than filed as a show or, worse, a film.
 
 ### ⇄ External service sync
-- **Trakt and Simkl authentication** - users connect with Trakt's device code or Simkl's PIN after an admin configures the server-wide app credentials
+- **Trakt and Simkl authentication** - users connect with Trakt's device code or Simkl's PIN after an admin configures the server-wide app credentials; if a Trakt login expires, the card says to reconnect
 - **Per-service direction** - Off / Export only / Import only / Two-way, with newer-wins conflict resolution and an automatic ten-minute scheduled sync
 - **Trakt history and likes** - rated movies and episodes can be marked watched; liked items are pushed to a `StarTrack Liked` list and, for VIP accounts, Trakt Favorites
 - **Backfill watched history** - seed Trakt or Simkl from existing Jellyfin played state; Simkl preserves the original watched/rated dates
-- **Yamtrack workflow** - export an IMDb-compatible CSV for **Yamtrack → Import → IMDb** while native provider support remains experimental
+- **Yamtrack** - an IMDb-compatible CSV for **Yamtrack → Import → IMDb** works with any version; native sync (experimental) needs a Yamtrack build with a REST API, such as a dev build or a fork like Floppy. The published image has none yet, and sync tells you so rather than failing quietly
 - **IMDb ratings import** - drop your imdb.com ratings export into *Import file*; the format is detected automatically and 1–10 maps exactly onto half-stars
 - **Portable import/export** - authenticated CSV/JSON endpoints plus Letterboxd- and IMDb-compatible export formats; the IMDb/Yamtrack export says how many episodes and id-less items it had to leave out instead of handing back a quietly shorter file
 - **Daily server backup** - optional scheduled CSV or JSON exports for every user with ratings, written at 03:00 UTC
@@ -400,8 +395,8 @@ StarTrack ships **two**, built from the same source:
 
 | Your Jellyfin | Version to install | Ends in | .NET |
 |---|---|---|---|
-| **10.11.x** | `1.8.2.0` | `.0` | 9 |
-| **12.x**    | `1.8.2.1` | `.1` | 10 |
+| **10.11.x** | `1.8.3.0` | `.0` | 9 |
+| **12.x**    | `1.8.3.1` | `.1` | 10 |
 
 **Installing from the repository? Ignore all of this** — the catalogue only
 offers your server the build it can run. This matters only for manual installs.
@@ -698,6 +693,24 @@ Issues and pull requests are welcome.
 ## Changelog
 
 What is new in the current release stays at the top of [Features](#features); everything it describes is also folded into the feature sections above, so those read as a description of StarTrack today. Older release notes live here.
+
+### New in 1.8.2
+
+**Your ratings survive a file replacement**
+
+- **A Radarr or Sonarr upgrade no longer loses everything you stored about a film** ([#32](https://github.com/ZL154/jellyfin-plugin-startrack/issues/32)). Jellyfin builds an item's id from its file path, so replacing a file removed the item and re-added it under a new id - and every rating, diary entry, watchlist and list entry stayed behind on an id nothing points at any more. StarTrack now records what each stored id refers to (Tmdb / Imdb / Tvdb, plus season and episode numbers) and reattaches them to the replacement within about half a minute of the scan. It never matches on a title: an item with no provider ids stays where it is, and if two candidates could be the right one, nothing moves and it says so in the log. Thanks @mysticalsoap, who reported it and wrote the fix.
+
+**Fixes**
+
+- **The post-playback rating prompt works on Jellyfin 12 again** ([#34](https://github.com/ZL154/jellyfin-plugin-startrack/issues/34)). Jellyfin 12 keeps the player's OSD in the page for the whole session instead of building it when playback starts, so StarTrack thought something was playing from the first time you opened the player until you reloaded - and the prompt only appears when playback *stops*. It now checks whether the player is actually on screen.
+- **Removing a rating asks first** ([#29](https://github.com/ZL154/jellyfin-plugin-startrack/issues/29)). It used to delete the rating and its review on one click, with no undo.
+- **Un-like from the Liked view, and remove a film from a list inside that list** ([#29](https://github.com/ZL154/jellyfin-plugin-startrack/issues/29)) - both previously meant opening the film, or in the list's case deleting the whole list. The rating panel also gained **+ add to a list**.
+- **The hover on the first card of each row is no longer clipped** ([#29](https://github.com/ZL154/jellyfin-plugin-startrack/issues/29)), worst in Liked where the top was cut too. The scrolling area clips on both axes and the first card sat exactly on its edge.
+- **The language button and the list view's buttons line up** ([#29](https://github.com/ZL154/jellyfin-plugin-startrack/issues/29)).
+
+**New**
+
+- **The floating Rate pill can be turned off entirely** ([#30](https://github.com/ZL154/jellyfin-plugin-startrack/discussions/30)): *Everywhere* (default), *Movie / TV detail pages only*, or *Never*. Under *Never* the badge on a rated item still opens the rating panel. Thanks @mysticalsoap.
 
 ### New in 1.8.1
 

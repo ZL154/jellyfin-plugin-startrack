@@ -9,6 +9,22 @@
     "imageUrl": "https://cdn.jsdelivr.net/gh/ZL154/jellyfin-plugin-startrack@main/assets/logo.svg",
     "versions": [
       {
+        "version": "1.8.3.1",
+        "changelog": "FIXES: during a binge the post-playback rating prompt now asks about each episode that finished, by name, instead of nothing or the episode just started, and waits behind one already on screen so none are skipped (#34, thanks autolusi). Yamtrack sync no longer adds every film again on every sync, filed as Planning: it reads what Yamtrack already tracks, updates those entries, adds only the rest, marks rated titles Completed and keeps half stars, and if it cannot read your Yamtrack it writes nothing and says why - including when the Yamtrack build has no REST API, which the published Yamtrack image does not ship yet (#35, thanks captmaltese). Films your library shows under a translated title now match Letterboxd and the sync services under their original title (#36, thanks freakens). StarTrack no longer makes the server's /api-docs/openapi.json fail: a type name it shared with Jellyfin broke it for the whole server since 1.2.0. An expired Trakt login now says to reconnect instead of showing a bare 400 error.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/ZL154/jellyfin-plugin-startrack/releases/download/v1.8.3/Jellyfin.Plugin.InternalRating_1.8.3.1.zip",
+        "checksum": "",
+        "timestamp": "2026-12-12T22:04:00Z"
+      },
+      {
+        "version": "1.8.3.0",
+        "changelog": "FIXES: during a binge the post-playback rating prompt now asks about each episode that finished, by name, instead of nothing or the episode just started, and waits behind one already on screen so none are skipped (#34, thanks autolusi). Yamtrack sync no longer adds every film again on every sync, filed as Planning: it reads what Yamtrack already tracks, updates those entries, adds only the rest, marks rated titles Completed and keeps half stars, and if it cannot read your Yamtrack it writes nothing and says why - including when the Yamtrack build has no REST API, which the published Yamtrack image does not ship yet (#35, thanks captmaltese). Films your library shows under a translated title now match Letterboxd and the sync services under their original title (#36, thanks freakens). StarTrack no longer makes the server's /api-docs/openapi.json fail: a type name it shared with Jellyfin broke it for the whole server since 1.2.0. An expired Trakt login now says to reconnect instead of showing a bare 400 error.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/ZL154/jellyfin-plugin-startrack/releases/download/v1.8.3/Jellyfin.Plugin.InternalRating_1.8.3.0.zip",
+        "checksum": "",
+        "timestamp": "2026-12-12T22:04:00Z"
+      },
+      {
         "version": "1.8.2.1",
         "changelog": "Ratings, diary, watchlist and lists now survive a file replacement: a Radarr or Sonarr upgrade changes an item's id, and everything stored for that title used to stay behind on the old id. StarTrack records what each stored id refers to (Tmdb/Imdb/Tvdb, plus season and episode numbers) and reattaches it to the replacement within about half a minute of the scan; it never matches on a title, and leaves entries alone when two candidates could be right (#32, thanks mysticalsoap). FIXES: the post-playback rating prompt works on Jellyfin 12 again - JF12 keeps the player OSD in the page for the whole session, so StarTrack believed something was playing from the first time the player was opened and the prompt only fires when playback stops (#34); removing a rating now asks before deleting it and its review (#29); un-like from the Liked view and remove a film from a list inside that list, and 'add to a list' from the rating panel (#29); the hover on the first card of each row is no longer clipped, worst in Liked (#29); the language button and the list view buttons line up (#29). NEW: the floating Rate pill can be set to Everywhere, detail pages only, or Never, with the page badge still opening the panel under Never (#30, thanks mysticalsoap).",
         "targetAbi": "12.0.0.0",
