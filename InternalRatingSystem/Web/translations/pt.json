@@ -759,5 +759,16 @@
   "ui.panel.remove": "Remover",
   "ui.panel.remove_confirm": "Clique novamente para remover",
   "card.remove_from_liked_title": "Remover dos curtidos",
-  "card.remove_from_list_title": "Remover desta lista"
+  "card.remove_from_list_title": "Remover desta lista",
+  "review.bold": "Negrito",
+  "review.italic": "Itálico",
+  "review.quote": "Citação",
+  "review.link": "Link",
+  "review.link_prompt": "Endereço do link (https://…)",
+  "review.preview": "Pré-visualizar",
+  "review.preview_empty": "Ainda não há nada para pré-visualizar.",
+  "review.contains_spoilers": "Contém spoilers",
+  "review.spoilers_tag": "Spoilers",
+  "review.spoilers_hidden": "Esta crítica contém spoilers.",
+  "review.spoilers_show": "Mostrar"
 }

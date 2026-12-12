@@ -759,5 +759,16 @@
   "ui.panel.remove": "Supprimer",
   "ui.panel.remove_confirm": "Cliquez encore pour supprimer",
   "card.remove_from_liked_title": "Retirer des favoris",
-  "card.remove_from_list_title": "Retirer de cette liste"
+  "card.remove_from_list_title": "Retirer de cette liste",
+  "review.bold": "Gras",
+  "review.italic": "Italique",
+  "review.quote": "Citation",
+  "review.link": "Lien",
+  "review.link_prompt": "Adresse du lien (https://…)",
+  "review.preview": "Aperçu",
+  "review.preview_empty": "Rien à prévisualiser pour l’instant.",
+  "review.contains_spoilers": "Contient des spoilers",
+  "review.spoilers_tag": "Spoilers",
+  "review.spoilers_hidden": "Cette critique contient des spoilers.",
+  "review.spoilers_show": "Afficher"
 }

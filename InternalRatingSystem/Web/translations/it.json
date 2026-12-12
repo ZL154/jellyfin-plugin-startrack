@@ -759,5 +759,16 @@
   "ui.panel.remove": "Rimuovi",
   "ui.panel.remove_confirm": "Clicca di nuovo per rimuovere",
   "card.remove_from_liked_title": "Rimuovi dai preferiti",
-  "card.remove_from_list_title": "Rimuovi da questa lista"
+  "card.remove_from_list_title": "Rimuovi da questa lista",
+  "review.bold": "Grassetto",
+  "review.italic": "Corsivo",
+  "review.quote": "Citazione",
+  "review.link": "Link",
+  "review.link_prompt": "Indirizzo del link (https://…)",
+  "review.preview": "Anteprima",
+  "review.preview_empty": "Ancora niente da visualizzare.",
+  "review.contains_spoilers": "Contiene spoiler",
+  "review.spoilers_tag": "Spoiler",
+  "review.spoilers_hidden": "Questa recensione contiene spoiler.",
+  "review.spoilers_show": "Mostra"
 }

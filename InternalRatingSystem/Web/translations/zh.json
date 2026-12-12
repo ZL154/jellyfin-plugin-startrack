@@ -759,5 +759,16 @@
   "ui.panel.remove": "移除",
   "ui.panel.remove_confirm": "再次点击以移除",
   "card.remove_from_liked_title": "从喜欢中移除",
-  "card.remove_from_list_title": "从此列表中移除"
+  "card.remove_from_list_title": "从此列表中移除",
+  "review.bold": "粗体",
+  "review.italic": "斜体",
+  "review.quote": "引用",
+  "review.link": "链接",
+  "review.link_prompt": "链接地址 (https://…)",
+  "review.preview": "预览",
+  "review.preview_empty": "暂无可预览的内容。",
+  "review.contains_spoilers": "包含剧透",
+  "review.spoilers_tag": "剧透",
+  "review.spoilers_hidden": "此评论包含剧透。",
+  "review.spoilers_show": "显示"
 }

@@ -465,6 +465,117 @@
         return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
+    // ── Reviews: Letterboxd-style formatting ─────────────────────────────
+    //
+    // A review is stored as the member typed it: plain text, line breaks and
+    // Letterboxd's own small tag set (b, strong, i, em, blockquote, a href).
+    // Rendering escapes EVERYTHING first and only then turns the escaped forms
+    // of exactly those tags back into markup, so nothing else a review holds
+    // can ever become HTML. Links must be http(s) and open in a new tab with
+    // no referrer and no ranking credit. Tags are balanced so an unclosed <b>
+    // or <blockquote> cannot spill into the row around the review.
+    var _REV_SIMPLE = { b: 1, strong: 1, i: 1, em: 1, blockquote: 1 };
+
+    function reviewHtml(text) {
+        if (text == null) return '';
+        var s = esc(String(text));
+        var stack = [], out = '', last = 0;
+        var re = /&lt;(\/?)(b|strong|i|em|blockquote|a)((?:\s+href=(?:&quot;|&#39;)https?:\/\/[^\s<>]*?(?:&quot;|&#39;))?)\s*&gt;/gi;
+        var m;
+        while ((m = re.exec(s)) !== null) {
+            out += s.slice(last, m.index);
+            last = re.lastIndex;
+            var closing = m[1] === '/', tag = m[2].toLowerCase(), attr = m[3] || '';
+            if (closing) {
+                if (attr || stack.indexOf(tag) < 0) { out += m[0]; continue; }
+                while (stack.length) { var t = stack.pop(); out += '</' + t + '>'; if (t === tag) break; }
+            } else if (tag === 'a') {
+                if (!attr || stack.indexOf('a') >= 0) { out += m[0]; continue; }
+                var href = attr.replace(/^\s+href=(?:&quot;|&#39;)/i, '').replace(/(?:&quot;|&#39;)$/, '');
+                out += '<a href="' + href + '" target="_blank" rel="noopener noreferrer nofollow ugc">';
+                stack.push('a');
+            } else if (_REV_SIMPLE[tag] && !attr) {
+                out += '<' + tag + '>';
+                stack.push(tag);
+            } else {
+                out += m[0];
+            }
+        }
+        out += s.slice(last);
+        while (stack.length) out += '</' + stack.pop() + '>';
+        // A quote is its own block, so the line breaks typed around it are not
+        // extra blank lines.
+        out = out.replace(/\s*(<\/?blockquote>)\s*/g, '$1');
+        return out.replace(/\r?\n/g, '<br>');
+    }
+
+    function _isMe(userId) {
+        var me = getUserId();
+        if (!me || !userId) return false;
+        return String(userId).replace(/-/g, '').toLowerCase() === String(me).replace(/-/g, '').toLowerCase();
+    }
+
+    // One review, ready to drop into a row. Someone else's spoiler review is
+    // held behind a Show button (the author always sees their own).
+    function reviewBlock(tag, cls, text, spoilers, isMine) {
+        var body = reviewHtml(text);
+        if (!spoilers || isMine) {
+            return '<' + tag + ' class="' + cls + ' ir-rv' + (spoilers ? ' ir-rv-spoil-mine' : '') + '">' +
+                (spoilers ? '<span class="ir-spoil-tag">' + esc(tr('review.spoilers_tag', null, 'Spoilers')) + '</span> ' : '') +
+                body + '</' + tag + '>';
+        }
+        _wireSpoilers();
+        return '<' + tag + ' class="' + cls + ' ir-rv ir-spoil">' +
+            '<span class="ir-spoil-note">' + esc(tr('review.spoilers_hidden', null, 'This review contains spoilers.')) + '</span> ' +
+            '<button type="button" class="ir-spoil-show">' + esc(tr('review.spoilers_show', null, 'Show')) + '</button>' +
+            '<span class="ir-spoil-body" hidden>' + body + '</span>' +
+        '</' + tag + '>';
+    }
+
+    // Rows that hold a review usually navigate on click, so the Show button is
+    // handled in the capture phase and the click stops there.
+    var _spoilWired = false;
+    var _revShowEditor = null;   // set when the panel is wired; returns the review box from preview to editing
+    function _wireSpoilers() {
+        if (_spoilWired) return;
+        _spoilWired = true;
+        document.addEventListener('click', function (e) {
+            var btn = e.target && e.target.closest ? e.target.closest('.ir-spoil-show') : null;
+            if (!btn) return;
+            e.preventDefault();
+            e.stopPropagation();
+            var box = btn.closest('.ir-spoil');
+            var body = box && box.querySelector('.ir-spoil-body');
+            if (!body) return;
+            body.hidden = false;
+            box.classList.remove('ir-spoil');
+            box.classList.add('ir-spoil-open');
+            var note = box.querySelector('.ir-spoil-note');
+            if (note) note.remove();
+            btn.remove();
+        }, true);
+    }
+
+    // Wrap the textarea's selection in a tag (or insert an empty pair with the
+    // caret between them), the way Letterboxd's own editor does.
+    function _revWrap(ta, open, close) {
+        var a = ta.selectionStart, b = ta.selectionEnd, v = ta.value;
+        var sel = v.slice(a, b);
+        ta.value = v.slice(0, a) + open + sel + close + v.slice(b);
+        ta.focus();
+        if (sel) ta.setSelectionRange(a, a + open.length + sel.length + close.length);
+        else     ta.setSelectionRange(a + open.length, a + open.length);
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function _revLink(ta) {
+        var url = window.prompt(tr('review.link_prompt', null, 'Link address (https://…)'), 'https://');
+        if (!url) return;
+        url = url.trim();
+        if (!/^https?:\/\/\S+$/i.test(url)) return;
+        _revWrap(ta, '<a href="' + url.replace(/"/g, '%22') + '">', '</a>');
+    }
+
     function timeAgo(iso) {
         var s = Math.floor((Date.now() - new Date(iso)) / 1000);
         if (s < 60) return tr('external_sync.just_now', null, 'just now');
@@ -588,11 +699,11 @@
         });
     }
     function apiGet(id)              { return apiFetch(_ST_BASE + '/Plugins/StarTrack/Ratings/' + id).then(function (r) { return r ? r.json() : null; }); }
-    function apiPost(id, stars, rev) { return apiFetch(_ST_BASE + '/Plugins/StarTrack/Ratings/' + id, { method: 'POST', body: JSON.stringify({ stars: stars, review: rev || null }) }).then(function (r) { return r !== null; }); }
+    function apiPost(id, stars, rev, spoilers) { return apiFetch(_ST_BASE + '/Plugins/StarTrack/Ratings/' + id, { method: 'POST', body: JSON.stringify({ stars: stars, review: rev || null, containsSpoilers: !!(rev && spoilers) }) }).then(function (r) { return r !== null; }); }
     function apiDel(id)              { return apiFetch(_ST_BASE + '/Plugins/StarTrack/Ratings/' + id, { method: 'DELETE' }).then(function (r) { return r !== null; }); }
     /// Logs a watch. The diary API has existed since 1.2 with no button wired
     /// to it, which is why rating something never produced a diary entry.
-    function apiDiaryAdd(itemId, watchedAt, stars, review, rewatch) {
+    function apiDiaryAdd(itemId, watchedAt, stars, review, rewatch, spoilers) {
         return apiFetch(_ST_BASE + '/Plugins/StarTrack/Diary', {
             method: 'POST',
             body: JSON.stringify({
@@ -600,6 +711,7 @@
                 watchedAt: watchedAt,
                 stars:     stars,
                 review:    review || null,
+                containsSpoilers: !!(review && spoilers),
                 rewatch:   !!rewatch
             })
         }).then(function (r) { return r ? r.json() : null; });
@@ -676,6 +788,25 @@
             '.ir-rev:focus{border-color:rgba(244,196,48,.5)!important}',
             '.ir-rev::placeholder{color:rgba(255,255,255,.25)!important}',
             '.ir-rev-hint{font-size:.72em!important;color:rgba(255,255,255,.3)!important;display:block!important;margin-top:2px!important;text-align:right!important}',
+            // Review editor toolbar, preview and spoiler checkbox
+            '.ir-rev-tools{display:flex!important;align-items:center!important;gap:4px!important;margin-bottom:4px!important;flex-wrap:wrap!important}',
+            '.ir-rev-tool{background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:4px!important;color:rgba(255,255,255,.8)!important;font-size:.72em!important;line-height:1!important;padding:4px 7px!important;cursor:pointer!important;min-width:24px!important}',
+            '.ir-rev-tool:hover,.ir-rev-tool:focus{border-color:rgba(244,196,48,.5)!important;color:#fff!important;outline:none!important}',
+            '.ir-rev-tool.ir-on{background:rgba(244,196,48,.18)!important;border-color:rgba(244,196,48,.5)!important;color:#f4c430!important}',
+            '.ir-rev-tool-b{font-weight:700!important}.ir-rev-tool-i{font-style:italic!important}',
+            '.ir-rev-tools-gap{flex:1!important}',
+            '.ir-rev-spoil{display:inline-flex!important;align-items:center!important;gap:4px!important;font-size:.72em!important;color:rgba(255,255,255,.6)!important;cursor:pointer!important;user-select:none!important}',
+            '.ir-rev-spoil input{margin:0!important;accent-color:#f4c430}',
+            '.ir-rev-preview{background:rgba(255,255,255,.03)!important;border:1px dashed rgba(255,255,255,.14)!important;border-radius:6px!important;color:rgba(255,255,255,.85)!important;font-size:.8em!important;padding:6px 8px!important;min-height:52px!important;max-height:240px!important;overflow:auto!important;line-height:1.45!important}',
+            '.ir-rev-preview:empty::before{content:attr(data-empty);color:rgba(255,255,255,.25)}',
+            // Rendered reviews, wherever they appear
+            '.ir-rv blockquote{margin:4px 0!important;padding:2px 0 2px 10px!important;border-left:3px solid rgba(244,196,48,.45)!important;color:rgba(255,255,255,.75)!important;font-style:normal!important}',
+            '.ir-rv a{color:#f4c430!important;text-decoration:underline!important}',
+            '.ir-rv b,.ir-rv strong{font-weight:700!important}.ir-rv i,.ir-rv em{font-style:italic!important}',
+            '.ir-spoil-note{color:rgba(255,255,255,.45)!important;font-style:italic!important}',
+            '.ir-spoil-show{background:none!important;border:1px solid rgba(244,196,48,.45)!important;border-radius:10px!important;color:#f4c430!important;font-size:.85em!important;padding:1px 8px!important;cursor:pointer!important;margin-left:2px!important}',
+            '.ir-spoil-show:hover,.ir-spoil-show:focus{background:rgba(244,196,48,.12)!important;outline:none!important}',
+            '.ir-spoil-tag{display:inline-block!important;font-size:.75em!important;font-weight:600!important;letter-spacing:.03em!important;text-transform:uppercase!important;color:#ff9a6b!important;border:1px solid rgba(255,154,107,.45)!important;border-radius:3px!important;padding:0 4px!important;margin-right:2px!important;vertical-align:1px!important}',
             // Submit row
             '.ir-submit-row{display:flex!important;align-items:center!important;gap:8px!important;margin-bottom:12px!important;flex-wrap:wrap!important}',
             '.ir-submit{background:#f4c430!important;color:#000!important;border:none!important;border-radius:6px!important;padding:6px 16px!important;font-size:.82em!important;font-weight:700!important;cursor:pointer!important;transition:all .15s!important;opacity:.35!important;pointer-events:none!important}',
@@ -2162,6 +2293,18 @@
                         '<span class="ir-yc"></span>' +
                     '</div>' +
                     '<div class="ir-rev-wrap">' +
+                        // Letterboxd's formatting: the same tags its review box
+                        // takes, so a review reads the same in both places.
+                        '<div class="ir-rev-tools">' +
+                            '<button type="button" class="ir-rev-tool ir-rev-tool-b" data-rt="b" title="' + esc(tr('review.bold', null, 'Bold') + ' (Ctrl+B)') + '">B</button>' +
+                            '<button type="button" class="ir-rev-tool ir-rev-tool-i" data-rt="i" title="' + esc(tr('review.italic', null, 'Italic') + ' (Ctrl+I)') + '">I</button>' +
+                            '<button type="button" class="ir-rev-tool" data-rt="blockquote" title="' + esc(tr('review.quote', null, 'Quote')) + '">❝</button>' +
+                            '<button type="button" class="ir-rev-tool" data-rt="a" title="' + esc(tr('review.link', null, 'Link')) + '">🔗</button>' +
+                            '<button type="button" class="ir-rev-tool ir-rev-tool-pv" data-rt="preview" title="' + esc(tr('review.preview', null, 'Preview')) + '">' + esc(tr('review.preview', null, 'Preview')) + '</button>' +
+                            '<span class="ir-rev-tools-gap"></span>' +
+                            '<label class="ir-rev-spoil"><input type="checkbox" class="ir-rev-spoil-cb" /> <span>' + esc(tr('review.contains_spoilers', null, 'Contains spoilers')) + '</span></label>' +
+                        '</div>' +
+                        '<div class="ir-rev-preview" style="display:none" data-empty="' + esc(tr('review.preview_empty', null, 'Nothing to preview yet.')) + '"></div>' +
                         '<textarea class="ir-rev" placeholder="' + esc(tr('ui.panel.review_placeholder', null, 'Add a review (optional)\u2026')) + '" maxlength="' + (_STARTRACK_CONFIG.maxReviewLength || 10000) + '" rows="2"></textarea>' +
                         '<span class="ir-rev-hint">0 / ' + (_STARTRACK_CONFIG.maxReviewLength || 10000) + '</span>' +
                     '</div>' +
@@ -3847,7 +3990,7 @@
                 '<div class="ir-ov-card-name" title="' + esc(item.name || '') + '">' + esc(item.name || item.itemId) + '</div>' +
                 (metaParts.length ? '<div class="ir-ov-card-meta">' + esc(metaParts.join(' \u00b7 ')) + '</div>' : '') +
                 wantedByLine +
-                (item.review && opts.showReview ? '<div class="ir-ov-card-rev">' + esc(item.review) + '</div>' : '') +
+                (item.review && opts.showReview ? reviewBlock('div', 'ir-ov-card-rev', item.review, item.containsSpoilers, !item.userId || _isMe(item.userId)) : '') +
             '</div>';
 
         // Wire the hover action buttons. We stop propagation so clicking an
@@ -4240,7 +4383,7 @@
                         (item.rewatch ? '<span class="ir-ov-diary-rewatch">Rewatch</span>' : '') +
                     '</div>' +
                     '<div class="ir-ov-diary-meta">' + metaParts.join(' \u00b7 ') + '</div>' +
-                    (item.review ? '<div class="ir-ov-diary-review">' + esc(item.review) + '</div>' : '') +
+                    (item.review ? reviewBlock('div', 'ir-ov-diary-review', item.review, item.containsSpoilers, !item.userId || _isMe(item.userId)) : '') +
                 '</div>';
             row.addEventListener('click', function () { navigateToItem(item.itemId); });
             container.appendChild(row);
@@ -4511,7 +4654,7 @@
                                 stars + ' ' +
                                 '<span class="ir-ov-review-date">' + esc(dateStr) + '</span>' +
                             '</div>' +
-                            '<div class="ir-ov-review-text">' + esc(r.review) + '</div>' +
+                            reviewBlock('div', 'ir-ov-review-text', r.review, r.containsSpoilers, _isMe(r.userId)) +
                         '</div>';
                     item.addEventListener('click', function () { navigateToItem(r.itemId); });
                     feed.appendChild(item);
@@ -4694,6 +4837,7 @@
                     itemId: e.itemId,
                     stars: (typeof e.stars === 'number') ? e.stars : 0,
                     review: e.review || null,
+                    containsSpoilers: !!e.containsSpoilers,
                     ratedAt: e.ratedAt || e.watchedAt || e.addedAt || e.likedAt || null,
                     rewatch: e.rewatch || false,
                     wantedBy: e.wantedBy || null,
@@ -4770,6 +4914,7 @@
                         itemId: d.itemId,
                         stars: d.stars,
                         review: d.review,
+                        containsSpoilers: !!d.containsSpoilers,
                         ratedAt: d.watchedAt,
                         rewatch: d.rewatch
                     };
@@ -5023,7 +5168,7 @@
                             (e.stars != null ? ' ' + starRowHtml(e.stars) : '') +
                             (e.rewatch && e.kind !== 'rating' ? ' <span class="ir-act-rewatch">rewatch</span>' : '') +
                         '</span>' +
-                        (e.review ? '<span class="ir-act-review">' + esc(e.review) + '</span>' : '') +
+                        (e.review ? reviewBlock('span', 'ir-act-review', e.review, e.containsSpoilers, _isMe(e.userId)) : '') +
                         '<span class="ir-act-when">' + esc(fmtDate(e.when)) + '</span>' +
                     '</span>' +
                 '</li>';
@@ -6978,6 +7123,9 @@
         submit.textContent = myVal ? '\u2605 Update Rating' : '\u2605 Save Rating';
         submit.classList.toggle('ir-ready', myVal > 0);
         if (rev) rev.value = (myRat && myRat.review) ? myRat.review : '';
+        var spoilCb = el.querySelector('.ir-rev-spoil-cb');
+        if (spoilCb) spoilCb.checked = !!(myRat && myRat.containsSpoilers);
+        if (typeof _revShowEditor === 'function') _revShowEditor();
 
         var listEl = el.querySelector('.ir-list');
         listEl.innerHTML = ratings.length
@@ -6989,7 +7137,7 @@
                         '<span class="ir-ls">' + starsText(r.stars) + '</span>' +
                         '<span class="ir-lv">' + timeAgo(r.ratedAt) + '</span>' +
                     '</div>' +
-                    (hasRev ? '<div class="ir-li-review">' + esc(r.review) + '</div>' : '') +
+                    (hasRev ? reviewBlock('div', 'ir-li-review', r.review, r.containsSpoilers, _isMe(r.userId)) : '') +
                 '</div>';
               }).join('')
             : '<p class="ir-empty">No ratings yet \u2013 be the first!</p>';
@@ -7028,7 +7176,7 @@
                     '<div class="ir-rec-info">' +
                         '<div class="ir-rec-name">' + esc(name) + '</div>' +
                         '<div class="ir-rec-meta">' + byLine + (m.year ? m.year + ' \u00b7 ' : '') + timeAgo(r.ratedAt) + '</div>' +
-                        (r.review ? '<div class="ir-rec-rev">' + esc(r.review) + '</div>' : '') +
+                        (r.review ? reviewBlock('div', 'ir-rec-rev', r.review, r.containsSpoilers, !isCommunity || _isMe(r.userId)) : '') +
                     '</div>' +
                     '<span class="ir-rec-stars">' + _fmtScoreStar(r.stars) + '</span>' +
                 '</div>';
@@ -7219,7 +7367,8 @@
             var revTxt = (rev && rev.value) ? rev.value : null;
 
             // rewatch omitted: the server derives it
-            apiDiaryAdd(_curId, when, stars, revTxt, null)
+            var logSpoil = el.querySelector('.ir-rev-spoil-cb');
+            apiDiaryAdd(_curId, when, stars, revTxt, null, !!(logSpoil && logSpoil.checked))
                 .then(function (e) {
                     if (!e) { if (logStatus) { logStatus.style.color = '#ff8080'; logStatus.textContent = '\u2717 ' + tr('log.failed', null, 'Could not add.'); } return; }
                     if (logStatus) { logStatus.style.color = '#52b54b'; logStatus.textContent = '\u2713 ' + tr('log.added', null, 'Added to your diary'); }
@@ -7285,7 +7434,46 @@
         if (rev) {
             rev.addEventListener('input', function () { if (revHint) revHint.textContent = rev.value.length + ' / ' + (_STARTRACK_CONFIG.maxReviewLength || 10000); });
             rev.addEventListener('click', function (e) { e.stopPropagation(); });
+
+            // Ctrl/Cmd+B and +I, as in Letterboxd's own box.
+            rev.addEventListener('keydown', function (e) {
+                if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+                var k = (e.key || '').toLowerCase();
+                if (k === 'b' || k === 'i') {
+                    e.preventDefault(); e.stopPropagation();
+                    _revWrap(rev, '<' + k + '>', '</' + k + '>');
+                }
+            });
         }
+
+        // ---- review toolbar: formatting, preview, spoilers ----
+        var revPv = el.querySelector('.ir-rev-preview');
+        var revPvBtn = el.querySelector('.ir-rev-tool-pv');
+        _revShowEditor = function () {
+            if (revPv) revPv.style.display = 'none';
+            if (rev) rev.style.display = '';
+            if (revPvBtn) revPvBtn.classList.remove('ir-on');
+        };
+        el.querySelectorAll('.ir-rev-tool').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.preventDefault(); e.stopPropagation();
+                if (!rev) return;
+                var t = btn.getAttribute('data-rt');
+                if (t === 'preview') {
+                    var showing = revPv && revPv.style.display !== 'none';
+                    if (showing) { _revShowEditor(); rev.focus(); return; }
+                    if (revPv) { revPv.innerHTML = reviewHtml(rev.value.trim()); revPv.style.display = ''; }
+                    rev.style.display = 'none';
+                    btn.classList.add('ir-on');
+                    return;
+                }
+                _revShowEditor();
+                if (t === 'a') _revLink(rev);
+                else _revWrap(rev, '<' + t + '>', '</' + t + '>');
+            });
+        });
+        var revSpoilLbl = el.querySelector('.ir-rev-spoil');
+        if (revSpoilLbl) revSpoilLbl.addEventListener('click', function (e) { e.stopPropagation(); });
 
         el.querySelectorAll('.ir-sl, .ir-sr').forEach(function (zone) {
             var v = parseFloat(zone.dataset.v);
@@ -7322,7 +7510,8 @@
         submit.addEventListener('click', function () {
             var id = _curId; if (!id || !_pendingStars) return;
             submit.disabled = true;
-            apiPost(id, _pendingStars, rev ? rev.value.trim() || null : null).then(function (ok) {
+            var spoilEl = el.querySelector('.ir-rev-spoil-cb');
+            apiPost(id, _pendingStars, rev ? rev.value.trim() || null : null, !!(spoilEl && spoilEl.checked)).then(function (ok) {
                 submit.disabled = false;
                 flash.textContent = ok ? '\u2713 Saved!' : '\u2717 Failed to save';
                 flash.style.color = ok ? '#52b54b' : '#ff6060';
@@ -8281,6 +8470,8 @@
             var tbEl = el.querySelector('.ir-tb'); if (tbEl) tbEl.textContent = 'Show all ratings \u25be';
             var listEl = el.querySelector('.ir-list'); if (listEl) listEl.style.display = 'none';
             var revEl = el.querySelector('.ir-rev'); if (revEl) revEl.value = '';
+            var spoilEl0 = el.querySelector('.ir-rev-spoil-cb'); if (spoilEl0) spoilEl0.checked = false;
+            if (typeof _revShowEditor === 'function') _revShowEditor();
             apiGet(itemId).then(function (d) { render(d || { totalRatings: 0, averageRating: 0, userRatings: [] }); });
         }
         el.classList.add('ir-on');

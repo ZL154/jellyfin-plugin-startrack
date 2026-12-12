@@ -759,5 +759,16 @@
   "ui.panel.remove": "Eliminar",
   "ui.panel.remove_confirm": "Haz clic otra vez para eliminar",
   "card.remove_from_liked_title": "Quitar de me gusta",
-  "card.remove_from_list_title": "Quitar de esta lista"
+  "card.remove_from_list_title": "Quitar de esta lista",
+  "review.bold": "Negrita",
+  "review.italic": "Cursiva",
+  "review.quote": "Cita",
+  "review.link": "Enlace",
+  "review.link_prompt": "Dirección del enlace (https://…)",
+  "review.preview": "Vista previa",
+  "review.preview_empty": "Aún no hay nada que previsualizar.",
+  "review.contains_spoilers": "Contiene spoilers",
+  "review.spoilers_tag": "Spoilers",
+  "review.spoilers_hidden": "Esta reseña contiene spoilers.",
+  "review.spoilers_show": "Mostrar"
 }

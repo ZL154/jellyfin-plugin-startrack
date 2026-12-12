@@ -759,5 +759,16 @@
   "ui.panel.remove": "削除",
   "ui.panel.remove_confirm": "もう一度クリックして削除",
   "card.remove_from_liked_title": "お気に入りから削除",
-  "card.remove_from_list_title": "このリストから削除"
+  "card.remove_from_list_title": "このリストから削除",
+  "review.bold": "太字",
+  "review.italic": "斜体",
+  "review.quote": "引用",
+  "review.link": "リンク",
+  "review.link_prompt": "リンク先 (https://…)",
+  "review.preview": "プレビュー",
+  "review.preview_empty": "まだプレビューする内容がありません。",
+  "review.contains_spoilers": "ネタバレを含む",
+  "review.spoilers_tag": "ネタバレ",
+  "review.spoilers_hidden": "このレビューにはネタバレが含まれています。",
+  "review.spoilers_show": "表示"
 }

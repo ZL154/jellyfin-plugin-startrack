@@ -759,5 +759,16 @@
   "ui.panel.remove": "Entfernen",
   "ui.panel.remove_confirm": "Zum Entfernen erneut klicken",
   "card.remove_from_liked_title": "Aus Gefällt mir entfernen",
-  "card.remove_from_list_title": "Aus dieser Liste entfernen"
+  "card.remove_from_list_title": "Aus dieser Liste entfernen",
+  "review.bold": "Fett",
+  "review.italic": "Kursiv",
+  "review.quote": "Zitat",
+  "review.link": "Link",
+  "review.link_prompt": "Linkadresse (https://…)",
+  "review.preview": "Vorschau",
+  "review.preview_empty": "Noch nichts zum Anzeigen.",
+  "review.contains_spoilers": "Enthält Spoiler",
+  "review.spoilers_tag": "Spoiler",
+  "review.spoilers_hidden": "Diese Rezension enthält Spoiler.",
+  "review.spoilers_show": "Anzeigen"
 }

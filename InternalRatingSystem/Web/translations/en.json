@@ -759,5 +759,16 @@
   "ui.panel.remove": "Remove",
   "ui.panel.remove_confirm": "Click again to remove",
   "card.remove_from_liked_title": "Remove from liked",
-  "card.remove_from_list_title": "Remove from this list"
+  "card.remove_from_list_title": "Remove from this list",
+  "review.bold": "Bold",
+  "review.italic": "Italic",
+  "review.quote": "Quote",
+  "review.link": "Link",
+  "review.link_prompt": "Link address (https://…)",
+  "review.preview": "Preview",
+  "review.preview_empty": "Nothing to preview yet.",
+  "review.contains_spoilers": "Contains spoilers",
+  "review.spoilers_tag": "Spoilers",
+  "review.spoilers_hidden": "This review contains spoilers.",
+  "review.spoilers_show": "Show"
 }
