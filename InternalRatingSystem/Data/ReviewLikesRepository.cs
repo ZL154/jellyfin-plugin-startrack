@@ -64,6 +64,24 @@ namespace Jellyfin.Plugin.InternalRating.Data
             finally { _lock.Release(); }
         }
 
+        /// <summary>Like counts on every review one member wrote: itemId → likes.</summary>
+        public async Task<Dictionary<string, int>> GetCountsForAuthorAsync(string authorId)
+        {
+            var suffix = "|" + Norm(authorId);
+            await _lock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                var result = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                foreach (var kv in _store.Likes)
+                {
+                    if (kv.Value.Count == 0 || !kv.Key.EndsWith(suffix, StringComparison.Ordinal)) continue;
+                    result[kv.Key.Substring(0, kv.Key.Length - suffix.Length)] = kv.Value.Count;
+                }
+                return result;
+            }
+            finally { _lock.Release(); }
+        }
+
         /// <summary>Adds or removes <paramref name="likerId"/>'s like. Members cannot like their own review.
         /// Returns the like count afterwards and whether the liker now likes it.</summary>
         public async Task<(int Count, bool Liked)> SetLikeAsync(string itemId, string authorId, string likerId, bool like)

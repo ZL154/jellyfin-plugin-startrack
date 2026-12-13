@@ -445,6 +445,57 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
             return Ok(data);
         }
 
+        // ============================ Year in Review ========================== //
+
+        /// <summary>A member's year as a Letterboxd-style recap. Same privacy rules as Stats.</summary>
+        [HttpGet("Members/{userId}/YearInReview")]
+        [ProducesResponseType(typeof(Models.YearInReviewDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetYearInReview([FromRoute] string userId, [FromQuery] int? year)
+        {
+            if (!Guid.TryParse(userId, out var gid)) return NotFound();
+            var user = _userManager.GetUserById(gid);
+            if (user == null) return NotFound();
+            var idStr = gid.ToString("N");
+
+            var meId = await GetCurrentUserIdAsync().ConfigureAwait(false);
+            var isSelf = string.Equals(idStr, meId?.ToString("N"), StringComparison.OrdinalIgnoreCase);
+
+            var hidden = await _privacy.GetHiddenUserIdsAsync().ConfigureAwait(false);
+            if (hidden.Contains(idStr) && !isSelf) return NotFound();
+
+            var y = year is >= 1900 and <= 9999 ? year.Value : DateTime.UtcNow.Year;
+            if (await _privacy.IsStatsHiddenAsync(idStr).ConfigureAwait(false) && !isSelf)
+                return Ok(new Models.YearInReviewDto { Year = y, UserName = user.Username ?? string.Empty, Visible = false });
+
+            var ratings = await _ratingRepo.GetUserRatingsAsync(idStr, int.MaxValue).ConfigureAwait(false);
+            var diary   = await _diaryRepo.GetEntriesAsync(idStr, 100000).ConfigureAwait(false);
+            var likes   = await Plugin.Instance!.ReviewLikes.GetCountsForAuthorAsync(idStr).ConfigureAwait(false);
+
+            var dto = await Task.Run(() => Models.YearInReviewBuilder.Build(y, ratings, diary, likes, ResolveYirItem, isSelf)).ConfigureAwait(false);
+            dto.UserName = user.Username ?? string.Empty;
+            return Ok(dto);
+        }
+
+        private Models.YirItemInfo? ResolveYirItem(string itemId)
+        {
+            if (!Guid.TryParse(itemId, out var g)) return null;
+            BaseItem? item;
+            try { item = _libraryManager.GetItemById(g); } catch { item = null; }
+            if (item == null) return null;
+            var people = GetCachedPeople(g, item);
+            return new Models.YirItemInfo
+            {
+                Name = item.Name ?? string.Empty,
+                Kind = item.GetBaseItemKind() switch { BaseItemKind.Movie => "movie", BaseItemKind.Series => "series", _ => "other" },
+                RunTimeTicks = item.RunTimeTicks ?? 0,
+                ProductionYear = item.ProductionYear,
+                Genres = item.Genres ?? Array.Empty<string>(),
+                Directors = people.Where(p => string.Equals(p.Type, "Director", StringComparison.OrdinalIgnoreCase)).Select(p => (p.Name, p.Id)).ToList(),
+                Actors = people.Where(p => string.Equals(p.Type, "Actor", StringComparison.OrdinalIgnoreCase)).Select(p => (p.Name, p.Id)).ToList()
+            };
+        }
+
         // ============================ Search Members ========================== //
 
         [HttpGet("MembersSearch")]

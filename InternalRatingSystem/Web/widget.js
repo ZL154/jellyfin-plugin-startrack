@@ -1882,6 +1882,84 @@
             // Open-year chip on the expanded body
             '.ir-mem-yearcard-open{align-self:flex-start!important;background:rgba(244,196,48,.12)!important;border:1px solid rgba(244,196,48,.4)!important;color:#f4c430!important;padding:6px 14px!important;border-radius:6px!important;font-size:.75em!important;font-weight:700!important;cursor:pointer!important;transition:all .12s!important;text-transform:uppercase!important;letter-spacing:.05em!important;margin-top:4px!important}',
             '.ir-mem-yearcard-open:hover{background:rgba(244,196,48,.22)!important}',
+            // ── Year in Review ──
+            '.ir-yir{max-width:980px!important;margin:0 auto!important}',
+            '.ir-yir-head{gap:10px!important}',
+            '.ir-yir-years{display:flex!important;gap:6px!important;overflow-x:auto!important;scrollbar-width:none!important;max-width:100%!important}',
+            '.ir-yir-year{background:transparent!important;border:1px solid rgba(255,255,255,.16)!important;color:rgba(255,255,255,.72)!important;padding:7px 14px!important;border-radius:999px!important;font:inherit!important;font-size:.85em!important;font-weight:700!important;font-variant-numeric:tabular-nums!important;cursor:pointer!important;flex-shrink:0!important}',
+            '.ir-yir-year:hover{border-color:rgba(244,196,48,.6)!important;color:#fff!important}',
+            '.ir-yir-year-on,.ir-yir-year-on:hover{background:#f4c430!important;border-color:#f4c430!important;color:#17130a!important}',
+            '.ir-yir-copy{margin-left:auto!important;background:transparent!important;border:1px solid rgba(244,196,48,.45)!important;color:#f4c430!important;padding:7px 14px!important;border-radius:6px!important;font:inherit!important;font-size:.82em!important;font-weight:700!important;cursor:pointer!important;flex-shrink:0!important}',
+            '.ir-yir-copy:hover{background:rgba(244,196,48,.12)!important}',
+            '.ir-yir-year:focus-visible,.ir-yir-copy:focus-visible,.ir-yir-banner:focus-visible,.ir-yir-poster:focus-visible{outline:2px solid #f4c430!important;outline-offset:2px!important}',
+            '.ir-yir-mast{padding:4px 0 30px!important;border-bottom:1px solid rgba(255,255,255,.08)!important}',
+            '.ir-yir-kicker{display:block!important;font-size:.76em!important;color:rgba(255,255,255,.55)!important;text-transform:uppercase!important;letter-spacing:.14em!important;font-weight:700!important}',
+            '.ir-yir-year-big{font-size:clamp(4.2rem,13vw,8.5rem)!important;font-weight:800!important;line-height:.92!important;letter-spacing:-.045em!important;color:#f4c430!important;margin:8px 0 26px!important;font-variant-numeric:tabular-nums!important}',
+            '.ir-yir-hero{display:flex!important;flex-wrap:wrap!important;gap:14px 48px!important;margin:0!important}',
+            '.ir-yir-hero>div{display:flex!important;flex-direction:column-reverse!important}',
+            '.ir-yir-hero dd{margin:0!important;font-size:clamp(2rem,5vw,3.1rem)!important;font-weight:700!important;color:#fff!important;line-height:1!important;font-variant-numeric:tabular-nums!important;letter-spacing:-.02em!important}',
+            '.ir-yir-hero dt{margin-top:6px!important;font-size:.84em!important;color:rgba(255,255,255,.55)!important}',
+            '.ir-yir-sub{margin:20px 0 0!important;font-size:.92em!important;color:rgba(255,255,255,.62)!important;line-height:1.5!important}',
+            '.ir-yir-sub-left{margin:0 0 18px!important}',
+            '.ir-yir-note{margin:6px 0 0!important;font-size:1em!important;color:rgba(255,255,255,.6)!important}',
+            '.ir-yir-sec{padding:30px 0!important;border-bottom:1px solid rgba(255,255,255,.06)!important}',
+            '.ir-yir-sec:last-child{border-bottom:0!important}',
+            '.ir-yir-h{margin:0 0 16px!important;font-size:.76em!important;color:rgba(255,255,255,.55)!important;text-transform:uppercase!important;letter-spacing:.12em!important;font-weight:700!important}',
+            '.ir-yir-h4{margin:0 0 12px!important;font-size:.95em!important;color:#fff!important;font-weight:700!important}',
+            '.ir-yir-dim{color:rgba(255,255,255,.45)!important;font-weight:500!important;font-variant-numeric:tabular-nums!important}',
+            '.ir-yir-gold{color:#f4c430!important;font-weight:700!important}',
+            '.ir-yir-poster{width:100%!important;height:auto!important}',
+            '.ir-yir-poster .ir-mem-poster-img{position:absolute!important;inset:0!important}',
+            '.ir-yir-poster-fb{position:absolute!important;inset:0!important;display:flex!important;align-items:center!important;justify-content:center!important;font-size:1.6em!important;font-weight:700!important;color:rgba(255,255,255,.25)!important}',
+            '.ir-yir-top{list-style:none!important;margin:0!important;padding:0!important;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:18px!important}',
+            '.ir-yir-top-item{position:relative!important;display:flex!important;flex-direction:column!important;gap:6px!important;min-width:0!important}',
+            '.ir-yir-top-rank{position:absolute!important;top:8px!important;left:8px!important;width:28px!important;height:28px!important;border-radius:50%!important;background:rgba(12,12,12,.82)!important;color:#f4c430!important;font-weight:800!important;font-size:.85em!important;display:flex!important;align-items:center!important;justify-content:center!important;pointer-events:none!important;font-variant-numeric:tabular-nums!important}',
+            '.ir-yir-top-name{font-size:.88em!important;color:#fff!important;font-weight:600!important;line-height:1.3!important;display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;overflow:hidden!important}',
+            '.ir-yir-top-stars{font-size:.85em!important;color:#f4c430!important;font-weight:700!important;font-variant-numeric:tabular-nums!important}',
+            '.ir-yir-charts{display:grid!important;grid-template-columns:minmax(0,3fr) minmax(0,2fr)!important;gap:44px!important}',
+            '.ir-yir-charts-one{grid-template-columns:minmax(0,1fr)!important}',
+            '.ir-yir-bars{display:flex!important;align-items:stretch!important;gap:6px!important;height:170px!important}',
+            '.ir-yir-bar{position:relative!important;flex:1 1 0!important;min-width:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;gap:6px!important}',
+            '.ir-yir-bar-val{height:1.2em!important;font-size:.76em!important;color:#fff!important;font-weight:700!important;font-variant-numeric:tabular-nums!important}',
+            '.ir-yir-bar-track{flex:1 1 auto!important;width:100%!important;max-width:30px!important;display:flex!important;align-items:flex-end!important;border-bottom:1px solid rgba(255,255,255,.16)!important}',
+            '.ir-yir-bar-fill{display:block!important;width:100%!important;background:rgba(244,196,48,.5)!important;border-radius:4px 4px 0 0!important;transition:background .15s ease-out!important}',
+            '.ir-yir-bar-peak .ir-yir-bar-fill,.ir-yir-bar:hover .ir-yir-bar-fill{background:#f4c430!important}',
+            '.ir-yir-bar-lbl{height:1.3em!important;font-size:.72em!important;color:rgba(255,255,255,.5)!important;white-space:nowrap!important;font-variant-numeric:tabular-nums!important}',
+            '.ir-yir-bar[data-tip]:hover::after{content:attr(data-tip)!important;position:absolute!important;bottom:calc(100% + 4px)!important;left:50%!important;transform:translateX(-50%)!important;background:#202020!important;border:1px solid rgba(255,255,255,.16)!important;color:#fff!important;font-size:.76em!important;font-weight:600!important;padding:5px 9px!important;border-radius:6px!important;white-space:nowrap!important;z-index:3!important;pointer-events:none!important}',
+            '.ir-yir-bar:first-child[data-tip]:hover::after{left:0!important;transform:none!important}',
+            '.ir-yir-bar:last-child[data-tip]:hover::after{left:auto!important;right:0!important;transform:none!important}',
+            '.ir-yir-caption{margin:14px 0 0!important;font-size:.86em!important;color:rgba(255,255,255,.6)!important;line-height:1.5!important}',
+            '.ir-yir-taste{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))!important;gap:34px!important}',
+            '.ir-yir-rank{list-style:none!important;margin:0!important;padding:0!important;max-width:560px!important}',
+            '.ir-yir-rank li{display:grid!important;grid-template-columns:minmax(0,8.5em) 1fr auto!important;gap:12px!important;align-items:center!important;padding:6px 0!important;font-size:.9em!important}',
+            '.ir-yir-rank-name{color:#fff!important;font-weight:600!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}',
+            '.ir-yir-rank-bar{display:block!important;height:6px!important;border-radius:3px!important;background:rgba(255,255,255,.06)!important;overflow:hidden!important}',
+            '.ir-yir-rank-bar span{display:block!important;height:100%!important;border-radius:3px!important;background:rgba(244,196,48,.7)!important}',
+            '.ir-yir-rank-n{color:rgba(255,255,255,.55)!important;font-variant-numeric:tabular-nums!important;font-size:.92em!important}',
+            '.ir-yir-people{display:flex!important;flex-wrap:wrap!important;gap:16px!important}',
+            '.ir-yir-people .ir-mem-pp{width:76px!important}',
+            '.ir-yir-people .ir-mem-pp-circle{width:64px!important;height:64px!important}',
+            '.ir-yir-reviews{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))!important;gap:28px!important}',
+            '.ir-yir-review{display:grid!important;grid-template-columns:84px minmax(0,1fr)!important;gap:18px!important;align-items:start!important}',
+            '.ir-yir-review-body{display:flex!important;flex-direction:column!important;min-width:0!important}',
+            '.ir-yir-label{font-size:.7em!important;color:rgba(255,255,255,.5)!important;text-transform:uppercase!important;letter-spacing:.1em!important;font-weight:700!important}',
+            '.ir-yir-review-title{margin:4px 0 10px!important;font-size:1.08em!important;color:#fff!important;font-weight:700!important;line-height:1.3!important}',
+            '.ir-yir-quote{margin:0 0 10px!important;font-size:.96em!important;line-height:1.6!important;color:rgba(255,255,255,.84)!important;max-width:65ch!important;overflow-wrap:anywhere!important}',
+            '.ir-yir-quote-hidden{color:rgba(255,255,255,.5)!important;font-style:italic!important}',
+            '.ir-yir-review-meta{font-size:.8em!important;color:rgba(255,255,255,.5)!important}',
+            '.ir-yir-bookends{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(130px,1fr))!important;gap:22px!important}',
+            '.ir-yir-bookend{display:flex!important;flex-direction:column!important;gap:4px!important;min-width:0!important}',
+            '.ir-yir-bookend .ir-yir-poster{margin-bottom:6px!important}',
+            '.ir-yir-bookend-name{font-size:.88em!important;color:#fff!important;font-weight:600!important;line-height:1.3!important;display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;overflow:hidden!important}',
+            '.ir-yir-bookend .ir-yir-dim{font-size:.8em!important}',
+            '.ir-yir-banner{display:flex!important;align-items:center!important;gap:16px!important;width:100%!important;text-align:left!important;padding:16px 20px!important;margin:0 0 22px!important;border-radius:12px!important;border:1px solid rgba(244,196,48,.35)!important;background:rgba(244,196,48,.07)!important;color:#fff!important;font:inherit!important;cursor:pointer!important;transition:background .15s ease-out,border-color .15s ease-out!important}',
+            '.ir-yir-banner:hover{background:rgba(244,196,48,.13)!important;border-color:rgba(244,196,48,.6)!important}',
+            '.ir-yir-banner-year{font-size:1.8em!important;font-weight:800!important;color:#f4c430!important;letter-spacing:-.03em!important;font-variant-numeric:tabular-nums!important;line-height:1!important}',
+            '.ir-yir-banner-text{font-size:1.02em!important;font-weight:700!important}',
+            '.ir-yir-banner-go{margin-left:auto!important;color:#f4c430!important;font-size:1.3em!important;font-weight:700!important}',
+            '.ir-yir-open-btn{margin-left:auto!important;margin-top:0!important}',
+            '@media (max-width:700px){.ir-yir-charts{grid-template-columns:minmax(0,1fr)!important;gap:32px!important}.ir-yir-top{display:flex!important;overflow-x:auto!important;scrollbar-width:none!important;gap:12px!important;padding-bottom:4px!important}.ir-yir-top-item{flex:0 0 112px!important}.ir-yir-hero{gap:12px 30px!important}.ir-yir-bars{gap:3px!important;height:140px!important}.ir-yir-reviews{grid-template-columns:minmax(0,1fr)!important}.ir-yir-review{grid-template-columns:68px minmax(0,1fr)!important;gap:14px!important}.ir-yir-bookends{grid-template-columns:repeat(2,minmax(0,1fr))!important}.ir-yir-copy{margin-left:0!important}}',
+            '@media (prefers-reduced-motion:reduce){.ir-yir-bar-fill,.ir-yir-banner{transition:none!important}}',
             // ── v1.5.7 additions ──────────────────────────────────────────
             // Diary stars in gold so they pop against the date metadata.
             '.ir-mem-diary-stars{color:#f4c430!important;font-weight:700!important}',
@@ -2713,6 +2791,7 @@
     var _profileMediaTab = 'movie'; // active tab in the media-breakdown stats card
     var _profileSortBy = 'date-desc'; // 'date-desc' | 'date-asc' | 'year-desc' | 'year-asc' | 'stars-desc' | 'stars-asc' | 'len-desc' | 'len-asc' | 'title' for All Ratings page
     var _profileYearFilter = null;    // when set, year-detail sub-page shows that year's ratings
+    var _profileYirYear = null;       // year shown on the Year in Review sub-page
     var _profileTimelineScope = 'all'; // 'all' | 'this-year' | 'last-year' | 'this-month'
     var _activityScope = 'following';  // 'following' | 'everyone'
     var _compareWith = null;           // userId we're comparing the viewer against
@@ -5701,6 +5780,14 @@
             gridWrap.innerHTML = buildProfileRatingsAtStarPage(p, meta, _profileStarFilter);
         } else if (_profileTab === 'all-ratings') {
             gridWrap.innerHTML = buildProfileAllRatingsPage(p, meta);
+        } else if (_profileTab === 'year-review') {
+            // Paints and wires itself (it re-paints when the data arrives).
+            renderYearReview(gridWrap, p);
+            try {
+                var yirScroller = _overlay && (_overlay.querySelector('.ir-ov-body') || gridWrap);
+                if (yirScroller) yirScroller.scrollTop = 0;
+            } catch (e) {}
+            return;
         } else if (_profileTab === 'year-detail') {
             gridWrap.innerHTML = buildProfileYearDetailPage(p, meta, _profileYearFilter);
         } else if (_profileTab === 'followers' || _profileTab === 'following') {
@@ -5878,6 +5965,17 @@
                 var s = b.getAttribute('data-s') || 'date-desc';
                 if (s === _profileSortBy) return;
                 _profileSortBy = s;
+                renderProfileScreen();
+            });
+        });
+        // Year in Review: the stats banner and the year-detail button.
+        scope.querySelectorAll('[data-yir-open]').forEach(function (b) {
+            b.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                var y = parseInt(b.getAttribute('data-yir-open'), 10) || 0;
+                if (!y) return;
+                _profileYirYear = y;
+                _profileTab = 'year-review';
                 renderProfileScreen();
             });
         });
@@ -6493,7 +6591,7 @@
                 }).join('') + '</div></div>';
         }
 
-        host.innerHTML = bigs + timelineBlock + heatmapBlock + onThisDayHtml + rewatchHtml + grid + mediaHtml;
+        host.innerHTML = yearReviewBannerHtml(extra) + bigs + timelineBlock + heatmapBlock + onThisDayHtml + rewatchHtml + grid + mediaHtml;
         // Re-wire interactive bits inside the stats card after a re-render
         // (year-card expand, timeline filter chips, year-open buttons).
         wireProfileNav(host);
@@ -6776,6 +6874,290 @@
     // + best-of-year. Then a rich grid: top genres, ratings spread mini
     // histogram, top directors with faces, top actors with faces. Below
     // that: every film rated that year as a sortable list.
+    // ── Year in Review ────────────────────────────────────────────────────
+    // A member's year as one editorial page (Letterboxd-style recap). Data
+    // comes from /Members/{id}/YearInReview; the page is a profile sub-tab
+    // ('year-review') so Back, privacy and poster clicks all behave as on
+    // the other profile sub-pages.
+    var _yirCache = {};
+
+    function apiYearInReview(userId, year) {
+        var auth = getAuth(); if (!auth) return Promise.resolve(null);
+        return fetch(_ST_BASE + '/Plugins/StarTrack/Members/' + encodeURIComponent(userId) + '/YearInReview' + (year ? '?year=' + (year | 0) : ''), { headers: { Authorization: auth } })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .catch(function () { return null; });
+    }
+
+    // "1 show" / "3 shows": the _one key covers the singular.
+    function _yirPl(key, n, many, one) {
+        return n === 1 ? tr(key + '_one', { n: _yirNum(n) }, one) : tr(key, { n: _yirNum(n) }, many);
+    }
+    function _yirNum(n) {
+        try { return Number(n || 0).toLocaleString(); } catch (e) { return String(n || 0); }
+    }
+    function _yirMonthName(i, style) {
+        try { return new Date(2024, i, 1).toLocaleDateString(undefined, { month: style || 'long' }); } catch (e) { return String(i + 1); }
+    }
+    function _yirDayName(i) {
+        // 2024-09-01 was a Sunday, so index 0 = Sunday like .NET DayOfWeek.
+        try { return new Date(2024, 8, 1 + i).toLocaleDateString(undefined, { weekday: 'long' }); } catch (e) { return String(i); }
+    }
+    function _yirPoster(itemId, name, w, h) {
+        var src = _ST_BASE + '/Items/' + encodeURIComponent(itemId) + '/Images/Primary?fillHeight=' + h + '&fillWidth=' + w + '&quality=90';
+        return '<span class="ir-mem-poster ir-yir-poster" data-iid="' + esc(itemId) + '" role="button" tabindex="0" aria-label="' + esc(name || '') + '">' +
+            '<span class="ir-yir-poster-fb">' + esc((name || '?').charAt(0)) + '</span>' +
+            '<img class="ir-mem-poster-img" loading="lazy" src="' + esc(src) + '" alt="" onerror="this.style.display=\'none\'" />' +
+        '</span>';
+    }
+
+    // Plain-text recap a member can paste anywhere.
+    function _yirSummaryText(d) {
+        var s = tr('yir.summary', { name: d.userName || '', year: d.year, films: _yirNum(d.films), hours: _yirNum(Math.round(d.hours || 0)) },
+            "{name}'s {year} on StarTrack: {films} films, {hours} hours.");
+        if (d.topRated && d.topRated.length) {
+            s += ' ' + tr('yir.summary_top', { list: d.topRated.slice(0, 3).map(function (f) {
+                return f.name + (f.stars > 0 ? ' (' + _fmtScoreStar(f.stars, '') + ')' : '');
+            }).join(', ') }, 'Highest rated: {list}.');
+        }
+        if (d.topGenres && d.topGenres.length) s += ' ' + tr('yir.summary_genre', { genre: d.topGenres[0].name }, 'Top genre: {genre}.');
+        return s;
+    }
+
+    function _yirBars(values, labelFn, tipFn, cls) {
+        var max = 0;
+        values.forEach(function (v) { if (v > max) max = v; });
+        var peak = values.indexOf(max);
+        if (values.lastIndexOf(max) !== peak) peak = -1; // a tie has no single peak
+        return '<div class="ir-yir-bars ' + cls + '" role="list">' + values.map(function (v, i) {
+            var pct = max > 0 ? Math.max(v > 0 ? 4 : 0, Math.round(v / max * 100)) : 0;
+            var tip = tipFn(i, v);
+            return '<div class="ir-yir-bar' + (v === 0 ? ' ir-yir-bar-zero' : '') + (i === peak && max > 0 ? ' ir-yir-bar-peak' : '') + '" role="listitem" aria-label="' + esc(tip) + '" data-tip="' + esc(tip) + '">' +
+                '<span class="ir-yir-bar-val">' + (i === peak && max > 0 ? _yirNum(v) : (peak < 0 && v === max && max > 0 ? _yirNum(v) : '')) + '</span>' +
+                '<span class="ir-yir-bar-track"><span class="ir-yir-bar-fill" style="height:' + pct + '%"></span></span>' +
+                '<span class="ir-yir-bar-lbl">' + esc(labelFn(i)) + '</span>' +
+            '</div>';
+        }).join('') + '</div>';
+    }
+
+    function _yirPeople(list) {
+        return '<div class="ir-yir-people">' + list.map(function (p) {
+            var img = p.personId
+                ? '<img class="ir-mem-pp-img" src="' + esc(_ST_BASE + '/Items/' + encodeURIComponent(p.personId) + '/Images/Primary?fillHeight=160&fillWidth=160&quality=90') + '" loading="lazy" alt="" onerror="this.classList.add(\'ir-mem-pp-img-failed\')" />'
+                : '';
+            return '<div class="ir-mem-pp">' +
+                '<span class="ir-mem-pp-circle"><span class="ir-mem-pp-fb">' + esc((p.name || '?').charAt(0).toUpperCase()) + '</span>' + img + '</span>' +
+                '<span class="ir-mem-pp-name">' + esc(p.name) + '</span>' +
+                '<span class="ir-mem-pp-count">' + esc(tr('stats.film_count', { n: (p.count | 0) }, '{n} films')) + '</span>' +
+            '</div>';
+        }).join('') + '</div>';
+    }
+
+    function _yirReviewCard(r, label) {
+        if (!r) return '';
+        var body = r.excerpt
+            ? '<blockquote class="ir-yir-quote">' + esc(r.excerpt) + '</blockquote>'
+            : '<p class="ir-yir-quote ir-yir-quote-hidden">' + esc(tr('yir.spoiler_hidden', null, 'Contains spoilers. Open the film to read it.')) + '</p>';
+        var meta = [esc(_yirPl('yir.words_n', r.words, '{n} words', '1 word'))];
+        if (r.likes > 0) meta.push(esc(r.likes === 1 ? tr('review.like_count_one', null, '1 like') : tr('review.like_count', { n: r.likes }, '{n} likes')));
+        if (r.stars > 0) meta.push('<span class="ir-yir-gold">' + esc(_fmtScoreStar(r.stars, '')) + '</span>');
+        return '<article class="ir-yir-review" data-iid="' + esc(r.itemId) + '">' +
+            _yirPoster(r.itemId, r.name, 120, 180) +
+            '<div class="ir-yir-review-body">' +
+                '<span class="ir-yir-label">' + esc(label) + '</span>' +
+                '<h4 class="ir-yir-review-title">' + esc(r.name || '—') + '</h4>' +
+                body +
+                '<span class="ir-yir-review-meta">' + meta.join(' · ') + '</span>' +
+            '</div>' +
+        '</article>';
+    }
+
+    function buildYearReviewHtml(p, d, year) {
+        var years = (d && d.availableYears && d.availableYears.length) ? d.availableYears.slice() : [year];
+        if (years.indexOf(year) < 0) years.unshift(year);
+        var chips = years.length > 1
+            ? '<div class="ir-yir-years" role="tablist">' + years.map(function (y) {
+                return '<button type="button" class="ir-yir-year' + (y === year ? ' ir-yir-year-on' : '') + '" data-yir-year="' + y + '" role="tab" aria-selected="' + (y === year) + '">' + y + '</button>';
+            }).join('') + '</div>'
+            : '';
+        var head = '<div class="ir-mem-prof-head ir-yir-head">' +
+            '<button class="ir-mem-back" type="button">' + esc(tr('profile.back_to_profile', null, '← Back to profile')) + '</button>' +
+            chips +
+            (d && d.visible && d.films > 0 ? '<button type="button" class="ir-yir-copy">' + esc(tr('yir.copy', null, 'Copy summary')) + '</button>' : '') +
+        '</div>';
+
+        var name = (d && d.userName) || p.name || '';
+        var masthead = '<header class="ir-yir-mast">' +
+            '<span class="ir-yir-kicker">' + esc(tr('yir.kicker', { name: name }, "{name}'s year in review")) + '</span>' +
+            '<h2 class="ir-yir-year-big">' + year + '</h2>';
+
+        if (!d) return head + masthead + '<p class="ir-yir-note">' + esc(tr('yir.loading', null, 'Building the year…')) + '</p></header>';
+        if (!d.visible) return head + masthead + '<p class="ir-yir-note">' + esc(tr('yir.private', null, 'This member keeps their stats private.')) + '</p></header>';
+        if (!d.films) return head + masthead + '<p class="ir-yir-note">' + esc(tr('yir.empty', { year: year }, 'Nothing logged in {year}.')) + '</p></header>';
+
+        var hero = '<dl class="ir-yir-hero">' +
+            '<div><dt>' + esc(d.films === 1 ? tr('yir.film', null, 'film') : tr('yir.films', null, 'films')) + '</dt><dd>' + _yirNum(d.films) + '</dd></div>' +
+            (d.hours >= 1 ? '<div><dt>' + esc(Math.round(d.hours) === 1 ? tr('yir.hour', null, 'hour') : tr('yir.hours', null, 'hours')) + '</dt><dd>' + _yirNum(Math.round(d.hours)) + '</dd></div>' : '') +
+            '<div><dt>' + esc(d.daysActive === 1 ? tr('yir.day', null, 'day with a film') : tr('yir.days', null, 'days with a film')) + '</dt><dd>' + _yirNum(d.daysActive) + '</dd></div>' +
+            (d.reviews > 0 ? '<div><dt>' + esc(d.reviews === 1 ? tr('yir.review', null, 'review') : tr('yir.reviews', null, 'reviews')) + '</dt><dd>' + _yirNum(d.reviews) + '</dd></div>' : '') +
+        '</dl>';
+        var sub = [];
+        if (d.movies > 0) sub.push(_yirPl('yir.movies_n', d.movies, '{n} movies', '1 movie'));
+        if (d.shows > 0) sub.push(_yirPl('yir.shows_n', d.shows, '{n} shows', '1 show'));
+        if (d.rewatches > 0) sub.push(_yirPl('yir.rewatches_n', d.rewatches, '{n} rewatches', '1 rewatch'));
+        if (d.ratingsCount > 0 && d.avgRating > 0) sub.push(tr('yir.avg', { n: _yirNum(d.ratingsCount), avg: _fmtScoreStar(d.avgRating, '') }, '{n} rated, {avg} on average'));
+        masthead += hero + (sub.length ? '<p class="ir-yir-sub">' + esc(sub.join(' · ')) + '</p>' : '') + '</header>';
+
+        var top = '';
+        if (d.topRated && d.topRated.length) {
+            top = '<section class="ir-yir-sec">' +
+                '<h3 class="ir-yir-h">' + esc(tr('yir.top_rated', null, 'Highest rated')) + '</h3>' +
+                '<ol class="ir-yir-top">' + d.topRated.map(function (f, i) {
+                    return '<li class="ir-yir-top-item">' +
+                        _yirPoster(f.itemId, f.name, 240, 360) +
+                        '<span class="ir-yir-top-rank">' + (i + 1) + '</span>' +
+                        '<span class="ir-yir-top-name">' + esc(f.name) + (f.productionYear ? ' <span class="ir-yir-dim">' + f.productionYear + '</span>' : '') + '</span>' +
+                        (f.stars > 0 ? '<span class="ir-yir-top-stars">' + esc(_fmtScoreStar(f.stars, '')) + '</span>' : '') +
+                    '</li>';
+                }).join('') + '</ol>' +
+            '</section>';
+        }
+
+        var filmsTip = function (n) { return tr('stats.film_count', { n: n }, '{n} films'); };
+        var monthsChart = _yirBars(d.months || [], function (i) { return _yirMonthName(i, 'narrow'); },
+            function (i, v) { return _yirMonthName(i, 'long') + ': ' + filmsTip(v); }, 'ir-yir-bars-months');
+        var busiest = [];
+        if (d.busiestMonth != null) busiest.push(tr('yir.busiest_month', { month: _yirMonthName(d.busiestMonth, 'long') }, 'Busiest month: {month}.'));
+        if (d.busiestWeekday != null) busiest.push(tr('yir.busiest_day', { day: _yirDayName(d.busiestWeekday) }, 'Favourite day: {day}.'));
+        var spread = '';
+        if (d.ratingsCount > 0) {
+            spread = '<div class="ir-yir-chart">' +
+                '<h3 class="ir-yir-h">' + esc(tr('yir.spread', null, 'Ratings')) + '</h3>' +
+                _yirBars(d.histogram || [], function (i) { return (i % 2 === 1) ? String((i + 1) / 2) + '★' : ''; },
+                    function (i, v) { return _fmtScoreStar((i + 1) / 2, '') + ': ' + filmsTip(v); }, 'ir-yir-bars-hist') +
+            '</div>';
+        }
+        var charts = '<section class="ir-yir-sec ir-yir-charts' + (spread ? '' : ' ir-yir-charts-one') + '">' +
+            '<div class="ir-yir-chart">' +
+                '<h3 class="ir-yir-h">' + esc(tr('yir.months', null, 'Month by month')) + '</h3>' +
+                monthsChart +
+                (busiest.length ? '<p class="ir-yir-caption">' + esc(busiest.join(' ')) + '</p>' : '') +
+            '</div>' + spread +
+        '</section>';
+
+        var taste = '';
+        var tasteParts = '';
+        if (d.topGenres && d.topGenres.length) {
+            var gmax = d.topGenres[0].count || 1;
+            tasteParts += '<div class="ir-yir-taste-col"><h4 class="ir-yir-h4">' + esc(tr('yir.genres', null, 'Genres')) + '</h4>' +
+                '<ol class="ir-yir-rank">' + d.topGenres.map(function (g) {
+                    return '<li><span class="ir-yir-rank-name">' + esc(g.name) + '</span>' +
+                        '<span class="ir-yir-rank-bar"><span style="width:' + Math.round(g.count / gmax * 100) + '%"></span></span>' +
+                        '<span class="ir-yir-rank-n">' + _yirNum(g.count) + '</span></li>';
+                }).join('') + '</ol>' +
+                (d.topDecade ? '<p class="ir-yir-caption">' + esc(tr('yir.decade', { decade: d.topDecade }, 'Favourite decade: the {decade}.')) + '</p>' : '') +
+            '</div>';
+        }
+        if (d.topDirectors && d.topDirectors.length) tasteParts += '<div class="ir-yir-taste-col"><h4 class="ir-yir-h4">' + esc(tr('yir.directors', null, 'Directors')) + '</h4>' + _yirPeople(d.topDirectors) + '</div>';
+        if (d.topActors && d.topActors.length) tasteParts += '<div class="ir-yir-taste-col"><h4 class="ir-yir-h4">' + esc(tr('yir.actors', null, 'Actors')) + '</h4>' + _yirPeople(d.topActors) + '</div>';
+        if (tasteParts) taste = '<section class="ir-yir-sec"><h3 class="ir-yir-h">' + esc(tr('yir.taste', null, 'Taste')) + '</h3><div class="ir-yir-taste">' + tasteParts + '</div></section>';
+
+        var reviews = '';
+        if (d.reviews > 0) {
+            var cards = _yirReviewCard(d.mostLikedReview, tr('yir.most_liked', null, 'Most liked review'));
+            if (d.longestReview && (!d.mostLikedReview || d.longestReview.itemId !== d.mostLikedReview.itemId))
+                cards += _yirReviewCard(d.longestReview, tr('yir.longest_review', null, 'Longest review'));
+            reviews = '<section class="ir-yir-sec">' +
+                '<h3 class="ir-yir-h">' + esc(tr('yir.reviews_title', null, 'Reviews')) + '</h3>' +
+                '<p class="ir-yir-sub ir-yir-sub-left">' + esc([
+                    _yirPl('yir.reviews_n', d.reviews, '{n} reviews', '1 review'),
+                    _yirPl('yir.words_n', d.reviewWords, '{n} words', '1 word'),
+                    d.likesReceived > 0 ? _yirPl('yir.likes_received', d.likesReceived, '{n} likes received', '1 like received') : ''
+                ].filter(Boolean).join(' · ')) + '</p>' +
+                '<div class="ir-yir-reviews">' + cards + '</div>' +
+            '</section>';
+        }
+
+        function bookend(f, label, extra) {
+            if (!f || !f.itemId) return '';
+            var when = '';
+            if (f.date) { try { when = new Date(f.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); } catch (e) {} }
+            return '<div class="ir-yir-bookend">' + _yirPoster(f.itemId, f.name, 120, 180) +
+                '<span class="ir-yir-label">' + esc(label) + '</span>' +
+                '<span class="ir-yir-bookend-name">' + esc(f.name || '—') + '</span>' +
+                '<span class="ir-yir-dim">' + esc(extra || when || (f.productionYear ? String(f.productionYear) : '')) + '</span>' +
+            '</div>';
+        }
+        var ends = bookend(d.firstFilm, tr('yir.first', null, 'First of the year')) +
+            (d.lastFilm && (!d.firstFilm || d.lastFilm.itemId !== d.firstFilm.itemId) ? bookend(d.lastFilm, tr('yir.last', null, 'Most recent')) : '') +
+            bookend(d.oldestFilm, tr('yir.oldest', null, 'Oldest film'), d.oldestFilm && d.oldestFilm.productionYear ? String(d.oldestFilm.productionYear) : '') +
+            bookend(d.longestFilm, tr('yir.longest', null, 'Longest film'), d.longestFilmMinutes > 0 ? tr('yir.minutes', { n: d.longestFilmMinutes }, '{n} min') : '');
+        var bookends = ends ? '<section class="ir-yir-sec"><h3 class="ir-yir-h">' + esc(tr('yir.bookends', null, 'Bookends')) + '</h3><div class="ir-yir-bookends">' + ends + '</div></section>' : '';
+
+        return head + '<div class="ir-yir">' + masthead + top + charts + taste + reviews + bookends + '</div>';
+    }
+
+    function renderYearReview(gridWrap, p) {
+        var year = _profileYirYear || new Date().getFullYear();
+        var key = p.id + '|' + year;
+        function paint(d) {
+            if (_profileTab !== 'year-review' || !_profileCache || _profileCache.id !== p.id) return;
+            gridWrap.innerHTML = buildYearReviewHtml(p, d, year);
+            wireProfileBack(gridWrap);
+            wireProfilePosters(gridWrap);
+            gridWrap.querySelectorAll('.ir-yir-poster[data-iid]').forEach(function (el) {
+                el.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.keyCode === 13) el.click(); });
+            });
+            gridWrap.querySelectorAll('[data-yir-year]').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    var y = parseInt(b.getAttribute('data-yir-year'), 10) || 0;
+                    if (!y || y === _profileYirYear) return;
+                    _profileYirYear = y;
+                    renderProfileScreen();
+                });
+            });
+            var copy = gridWrap.querySelector('.ir-yir-copy');
+            if (copy && d) copy.addEventListener('click', function () {
+                var text = _yirSummaryText(d);
+                var done = function () { copy.textContent = tr('yir.copied', null, 'Copied'); setTimeout(function () { copy.textContent = tr('yir.copy', null, 'Copy summary'); }, 1800); };
+                try {
+                    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, function () { _yirCopyFallback(text); done(); }); return; }
+                } catch (e) {}
+                _yirCopyFallback(text); done();
+            });
+            try { scrubTranslations(gridWrap); } catch (e) {}
+        }
+        if (_yirCache[key]) { paint(_yirCache[key]); return; }
+        paint(null);
+        apiYearInReview(p.id, year).then(function (d) {
+            if (d) _yirCache[key] = d;
+            paint(d || { visible: true, films: 0, year: year, availableYears: [] });
+        });
+    }
+
+    function _yirCopyFallback(text) {
+        try {
+            var ta = document.createElement('textarea');
+            ta.value = text; ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+        } catch (e) {}
+    }
+
+    // The banner at the top of a profile's stats, linking to the recap.
+    function yearReviewBannerHtml(extra) {
+        if (!extra || !extra.yearBreakdown || !extra.yearBreakdown.length) return '';
+        var now = new Date().getFullYear();
+        var ys = extra.yearBreakdown.map(function (y) { return y.year | 0; });
+        var year = ys.indexOf(now) >= 0 ? now : Math.max.apply(null, ys);
+        return '<button type="button" class="ir-yir-banner" data-yir-open="' + year + '">' +
+            '<span class="ir-yir-banner-year">' + year + '</span>' +
+            '<span class="ir-yir-banner-text">' + esc(tr('yir.title', null, 'Year in Review')) + '</span>' +
+            '<span class="ir-yir-banner-go" aria-hidden="true">→</span>' +
+        '</button>';
+    }
+
     function buildProfileYearDetailPage(p, meta, year) {
         function poster(itemId) {
             var m = meta[itemId];
@@ -6807,6 +7189,7 @@
             '<button class="ir-mem-back" type="button">← Back to profile</button>' +
             '<span class="ir-mem-prof-name">' + esc(p.name || '') + ' · ' + y + '</span>' +
             '<span class="ir-mem-prof-sub">' + rows.length + ' ' + esc(tr('stats.rated_word', null, 'rated')) + '</span>' +
+            '<button type="button" class="ir-mem-yearcard-open ir-yir-open-btn" data-yir-open="' + y + '">' + esc(tr('yir.title', null, 'Year in Review')) + '</button>' +
         '</div>';
 
         // Headline tiles + temporal stats (first/last/peak/day-of-week +

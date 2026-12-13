@@ -66,6 +66,7 @@ A fix release, almost all of it reported by people using StarTrack.
 - **Write in full screen** - the expand button turns the review box into a full writing page, like Letterboxd's review dialog: poster and title, your stars, a big text area, *Watched on* and one **Save** for the rating, the review and (when ticked) a diary entry. Ctrl+Enter saves; Esc goes back with your text kept. *Log a watch* has a **Write a review** link that opens it with today's date
 - **Drafts** - an unsaved review is kept in your browser per film, so closing the panel or reloading doesn't lose it. It comes back with *Unsaved draft restored* and a **Discard** link, and is dropped once you save
 - **Likes** - a heart under each member's review, with a count. You can't like your own
+- **Year in Review** - a recap page for any member's year: films, hours, highest rated, month by month, ratings spread, favourite genres, directors and actors, most liked and longest review, first and latest film. Open it from the banner on a profile's stats or from any year page, switch years with the chips, and copy a one-line summary to share. Respects "hide my stats"; other members' spoiler reviews stay hidden.
 - **Canonical community badge** displayed once on each detail page; click it to open the rating panel
 - **Compact badge mode** - show only the rating while keeping the full StarTrack label and count in the tooltip
 - **Per-user breakdown** - expandable list of every user's score and review on the detail panel
@@ -542,6 +543,7 @@ All endpoints are under `/Plugins/StarTrack/`. Every endpoint requires Jellyfin 
 | `GET` | `/Ratings/{itemId}` | Average + every user's rating and review |
 | `POST` | `/Ratings/{itemId}` | Submit / update your rating `{"stars":4,"review":"...","containsSpoilers":false}` |
 | `POST` / `DELETE` | `/Ratings/{itemId}/Likes/{authorId}` | Like / unlike a member's review; returns `{"likeCount":1,"likedByMe":true}` |
+| `GET` | `/Members/{userId}/YearInReview?year=2026` | A member's year recap (defaults to the current year); same privacy rules as `/Members/{userId}/Stats` |
 | `DELETE` | `/Ratings/{itemId}` | Remove your rating |
 | `GET` | `/MyRatings?limit=N` | All your rated items, newest first |
 | `GET` | `/Recent?limit=N` | Recent ratings across all users |
