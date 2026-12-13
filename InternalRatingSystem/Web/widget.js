@@ -553,7 +553,18 @@
             var note = box.querySelector('.ir-spoil-note');
             if (note) note.remove();
             btn.remove();
+            var lst = box.closest('.ir-list');
+            if (lst) _clampReviews(lst);
         }, true);
+    }
+
+    // Let the review box grow with what is typed (CSS caps it), so a long
+    // review is not read through a two-line slot. Skipped while the panel is
+    // hidden: a hidden textarea measures 0.
+    function _revFit(ta) {
+        if (!ta || !ta.offsetParent) return;
+        ta.style.height = 'auto';
+        ta.style.height = (ta.scrollHeight + 2) + 'px';
     }
 
     // Wrap the textarea's selection in a tag (or insert an empty pair with the
@@ -783,32 +794,46 @@
             '.ir-sr{position:absolute!important;left:50%!important;top:0!important;width:50%!important;height:100%!important;z-index:1!important}',
             '.ir-yc{font-size:.78em!important;color:#f4c430!important;font-weight:600!important;height:1.2em!important;display:block!important;margin-bottom:6px!important}',
             // Review textarea
-            '.ir-rev-wrap{margin-bottom:8px!important}',
-            '.ir-rev{width:100%!important;background:rgba(255,255,255,.05)!important;border:1px solid rgba(255,255,255,.14)!important;border-radius:6px!important;color:#fff!important;font-size:.8em!important;padding:6px 8px!important;resize:vertical!important;min-height:52px!important;outline:none!important;transition:border-color .2s!important}',
-            '.ir-rev:focus{border-color:rgba(244,196,48,.5)!important}',
-            '.ir-rev::placeholder{color:rgba(255,255,255,.25)!important}',
-            '.ir-rev-hint{font-size:.72em!important;color:rgba(255,255,255,.3)!important;display:block!important;margin-top:2px!important;text-align:right!important}',
-            // Review editor toolbar, preview and spoiler checkbox
-            '.ir-rev-tools{display:flex!important;align-items:center!important;gap:4px!important;margin-bottom:4px!important;flex-wrap:wrap!important}',
-            '.ir-rev-tool{background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:4px!important;color:rgba(255,255,255,.8)!important;font-size:.72em!important;line-height:1!important;padding:4px 7px!important;cursor:pointer!important;min-width:24px!important}',
-            '.ir-rev-tool:hover,.ir-rev-tool:focus{border-color:rgba(244,196,48,.5)!important;color:#fff!important;outline:none!important}',
-            '.ir-rev-tool.ir-on{background:rgba(244,196,48,.18)!important;border-color:rgba(244,196,48,.5)!important;color:#f4c430!important}',
-            '.ir-rev-tool-b{font-weight:700!important}.ir-rev-tool-i{font-style:italic!important}',
+            // Review editor: toolbar, writing area and footer read as one field,
+            // the way Letterboxd's review box does, instead of three loose rows.
+            '.ir-rev-wrap{margin:4px 0 14px!important}',
+            '.ir-rev-field{background:rgba(255,255,255,.045)!important;border:1px solid rgba(255,255,255,.13)!important;border-radius:8px!important;transition:border-color .2s cubic-bezier(.25,1,.5,1),background .2s cubic-bezier(.25,1,.5,1)!important}',
+            '.ir-rev-field:focus-within{border-color:rgba(244,196,48,.55)!important;background:rgba(255,255,255,.06)!important}',
+            '.ir-rev{display:block!important;width:100%!important;background:transparent!important;border:none!important;border-radius:0!important;color:rgba(255,255,255,.92)!important;font-size:.95em!important;line-height:1.55!important;padding:10px 12px!important;resize:none!important;min-height:92px!important;max-height:220px!important;overflow-y:auto!important;outline:none!important;margin:0!important}',
+            '.ir-rev::placeholder{color:rgba(255,255,255,.34)!important}',
+            '.ir-rev-tools{display:flex!important;align-items:center!important;gap:2px!important;padding:4px 6px!important;border-bottom:1px solid rgba(255,255,255,.08)!important}',
+            '.ir-rev-tool{display:inline-flex!important;align-items:center!important;justify-content:center!important;background:none!important;border:none!important;border-radius:6px!important;color:rgba(255,255,255,.62)!important;font-size:.88em!important;line-height:1!important;height:30px!important;min-width:30px!important;padding:0 8px!important;cursor:pointer!important;transition:background .15s,color .15s!important}',
+            '.ir-rev-tool:hover{background:rgba(255,255,255,.08)!important;color:#fff!important}',
+            '.ir-rev-tool:focus-visible{outline:2px solid #f4c430!important;outline-offset:-2px!important}',
+            '.ir-rev-tool:active{background:rgba(255,255,255,.14)!important}',
+            '.ir-rev-tool.ir-on{background:rgba(244,196,48,.16)!important;color:#f4c430!important}',
+            '.ir-rev-tool-b{font-weight:800!important;font-family:Georgia,"Times New Roman",serif!important}.ir-rev-tool-i{font-style:italic!important;font-family:Georgia,"Times New Roman",serif!important}',
+            '.ir-rev-tool-q{font-size:1.45em!important;padding-top:6px!important;font-family:Georgia,"Times New Roman",serif!important}',
+            '.ir-rev-tool svg{width:15px!important;height:15px!important;display:block!important}',
+            '.ir-rev-tool-pv{font-size:.78em!important;font-weight:600!important;letter-spacing:.02em!important}',
             '.ir-rev-tools-gap{flex:1!important}',
-            '.ir-rev-spoil{display:inline-flex!important;align-items:center!important;gap:4px!important;font-size:.72em!important;color:rgba(255,255,255,.6)!important;cursor:pointer!important;user-select:none!important}',
-            '.ir-rev-spoil input{margin:0!important;accent-color:#f4c430}',
-            '.ir-rev-preview{background:rgba(255,255,255,.03)!important;border:1px dashed rgba(255,255,255,.14)!important;border-radius:6px!important;color:rgba(255,255,255,.85)!important;font-size:.8em!important;padding:6px 8px!important;min-height:52px!important;max-height:240px!important;overflow:auto!important;line-height:1.45!important}',
-            '.ir-rev-preview:empty::before{content:attr(data-empty);color:rgba(255,255,255,.25)}',
+            '.ir-rev-foot{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:10px!important;margin-top:8px!important;padding:0 2px!important}',
+            '.ir-rev-spoil{display:inline-flex!important;align-items:center!important;gap:7px!important;font-size:.84em!important;color:rgba(255,255,255,.72)!important;cursor:pointer!important;user-select:none!important;min-height:24px!important}',
+            '.ir-rev-spoil input{margin:0!important;width:15px!important;height:15px!important;accent-color:#f4c430;cursor:pointer!important}',
+            '.ir-rev-hint{font-size:.74em!important;color:rgba(255,255,255,.36)!important;font-variant-numeric:tabular-nums!important;white-space:nowrap!important}',
+            '.ir-rev-preview{color:rgba(255,255,255,.88)!important;font-size:.95em!important;padding:10px 12px!important;min-height:92px!important;max-height:260px!important;overflow:auto!important;line-height:1.6!important;word-break:break-word!important}',
+            '.ir-rev-preview:empty::before{content:attr(data-empty);color:rgba(255,255,255,.34)}',
             // Rendered reviews, wherever they appear
-            '.ir-rv blockquote{margin:4px 0!important;padding:2px 0 2px 10px!important;border-left:3px solid rgba(244,196,48,.45)!important;color:rgba(255,255,255,.75)!important;font-style:normal!important}',
-            '.ir-rv a{color:#f4c430!important;text-decoration:underline!important}',
-            '.ir-rv b,.ir-rv strong{font-weight:700!important}.ir-rv i,.ir-rv em{font-style:italic!important}',
+            '.ir-rv blockquote{margin:8px 0!important;padding:8px 12px!important;background:rgba(255,255,255,.05)!important;border-radius:6px!important;color:rgba(255,255,255,.8)!important;font-style:normal!important}',
+            '.ir-rv a{color:#f4c430!important;text-decoration:underline!important;text-underline-offset:2px!important}',
+            '.ir-rv b,.ir-rv strong{font-weight:700!important;color:rgba(255,255,255,.95)!important}.ir-rv i,.ir-rv em{font-style:italic!important}',
             // The widget's own !important display rules beat the hidden attribute.
             '.ir-spoil-body[hidden]{display:none!important}',
-            '.ir-spoil-note{color:rgba(255,255,255,.45)!important;font-style:italic!important}',
-            '.ir-spoil-show{background:none!important;border:1px solid rgba(244,196,48,.45)!important;border-radius:10px!important;color:#f4c430!important;font-size:.85em!important;padding:1px 8px!important;cursor:pointer!important;margin-left:2px!important}',
-            '.ir-spoil-show:hover,.ir-spoil-show:focus{background:rgba(244,196,48,.12)!important;outline:none!important}',
-            '.ir-spoil-tag{display:inline-block!important;font-size:.75em!important;font-weight:600!important;letter-spacing:.03em!important;text-transform:uppercase!important;color:#ff9a6b!important;border:1px solid rgba(255,154,107,.45)!important;border-radius:3px!important;padding:0 4px!important;margin-right:2px!important;vertical-align:1px!important}',
+            // Letterboxd's notice: one quiet italic line and a text link, not a chip.
+            '.ir-spoil-note{color:rgba(255,255,255,.5)!important;font-style:italic!important}',
+            '.ir-spoil-show{background:none!important;border:none!important;color:#f4c430!important;font-size:1em!important;font-style:normal!important;font-weight:600!important;padding:2px 0!important;margin-left:4px!important;cursor:pointer!important;text-decoration:underline!important;text-underline-offset:2px!important;text-decoration-color:rgba(244,196,48,.45)!important}',
+            '.ir-spoil-show:hover{text-decoration-color:#f4c430!important;color:#ffd84d!important}',
+            '.ir-spoil-show:focus-visible{outline:2px solid #f4c430!important;outline-offset:2px!important;border-radius:3px!important}',
+            '.ir-spoil-tag{display:inline-block!important;font-size:.72em!important;font-weight:700!important;letter-spacing:.06em!important;text-transform:uppercase!important;color:#ffab85!important;background:rgba(255,154,107,.12)!important;border-radius:4px!important;padding:2px 6px!important;margin-right:6px!important;vertical-align:1px!important;font-style:normal!important;line-height:1.3!important}',
+            // Touch screens: tools and the spoiler box get finger-sized targets.
+            '@media (pointer:coarse){.ir-rev-tool{height:40px!important;min-width:40px!important}.ir-rev-spoil{min-height:40px!important}.ir-rev-spoil input{width:20px!important;height:20px!important}.ir-spoil-show,.ir-li-more{padding:10px 4px!important}}',
+            // Phones: never wider than the screen.
+            '.ir-panel{max-width:calc(100vw - 48px)!important;max-height:calc(100vh - 110px)!important;overflow-y:auto!important;scrollbar-width:thin!important}',
             // Submit row
             '.ir-submit-row{display:flex!important;align-items:center!important;gap:8px!important;margin-bottom:12px!important;flex-wrap:wrap!important}',
             '.ir-submit{background:#f4c430!important;color:#000!important;border:none!important;border-radius:6px!important;padding:6px 16px!important;font-size:.82em!important;font-weight:700!important;cursor:pointer!important;transition:all .15s!important;opacity:.35!important;pointer-events:none!important}',
@@ -834,16 +859,23 @@
             // Ratings list
             '.ir-tb{width:100%!important;background:none!important;border:1px solid rgba(255,255,255,.12)!important;color:rgba(255,255,255,.55)!important;border-radius:6px!important;padding:5px 10px!important;font-size:.8em!important;cursor:pointer!important;text-align:left!important;transition:all .2s!important}',
             '.ir-tb:hover{background:rgba(255,255,255,.07)!important;color:#fff!important}',
-            '.ir-list{margin-top:8px!important;max-height:220px!important;overflow-y:auto!important;scrollbar-width:thin!important}',
-            '.ir-li{padding:6px 2px!important;border-bottom:1px solid rgba(255,255,255,.05)!important;font-size:.86em!important}',
+            '.ir-list{margin-top:10px!important;max-height:min(380px,45vh)!important;overflow-y:auto!important;scrollbar-width:thin!important;padding-right:4px!important}',
+            '.ir-li{padding:12px 2px 14px!important;border-bottom:1px solid rgba(255,255,255,.07)!important;font-size:.92em!important}',
+            '.ir-li:first-child{padding-top:4px!important}',
             '.ir-li:last-child{border-bottom:none!important}',
-            '.ir-li-top{display:flex!important;align-items:center!important;gap:8px!important}',
-            '.ir-ln{flex:1!important;font-weight:500!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;color:#fff!important;cursor:pointer!important}',
-            '.ir-ln:hover{color:#f4c430!important;text-decoration:underline!important}',
+            // Byline in Letterboxd's order: who, their stars, then when.
+            '.ir-li-top{display:flex!important;align-items:baseline!important;gap:8px!important;line-height:1.3!important}',
+            '.ir-ln{flex:0 1 auto!important;min-width:0!important;font-weight:700!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;color:#fff!important}',
+            '.ir-li-top .ir-ls{flex:1 0 auto!important;font-size:.95em!important;letter-spacing:.04em!important}',
+            '.ir-li-top .ir-lv{margin-left:auto!important}',
+            '.ir-li-review{font-size:.97em!important;color:rgba(255,255,255,.8)!important;margin-top:7px!important;line-height:1.6!important;word-break:break-word!important;overflow-wrap:anywhere!important}',
+            '.ir-li-review.ir-clamp{display:-webkit-box!important;-webkit-line-clamp:6!important;-webkit-box-orient:vertical!important;overflow:hidden!important}',
+            '.ir-li-review .ir-spoil-tag{display:block!important;width:-webkit-max-content!important;width:max-content!important;margin:0 0 6px!important}',
+            '.ir-li-more{background:none!important;border:none!important;color:rgba(255,255,255,.55)!important;font-size:.82em!important;font-weight:600!important;padding:4px 0 0!important;cursor:pointer!important;letter-spacing:.02em!important}',
+            '.ir-li-more:hover{color:#f4c430!important}',
+            '.ir-li-more:focus-visible{outline:2px solid #f4c430!important;outline-offset:2px!important;border-radius:3px!important}',
             '.ir-ls{color:#f4c430!important;font-size:.9em!important;white-space:nowrap!important}',
             '.ir-lv{color:rgba(255,255,255,.4)!important;font-size:.72em!important;white-space:nowrap!important}',
-            '.ir-li-review{font-size:.78em!important;color:rgba(255,255,255,.55)!important;margin-top:4px!important;padding:4px 6px!important;background:rgba(255,255,255,.04)!important;border-radius:4px!important;line-height:1.45!important;display:none!important;white-space:pre-wrap!important;word-break:break-word!important}',
-            '.ir-li-review.ir-open{display:block!important}',
             '.ir-empty{color:rgba(255,255,255,.38)!important;text-align:center!important;padding:12px 0!important;margin:0!important;font-size:.88em!important}',
             // Recent panel
             '.ir-recent-panel{padding:0!important}',
@@ -2297,18 +2329,24 @@
                     '<div class="ir-rev-wrap">' +
                         // Letterboxd's formatting: the same tags its review box
                         // takes, so a review reads the same in both places.
-                        '<div class="ir-rev-tools">' +
-                            '<button type="button" class="ir-rev-tool ir-rev-tool-b" data-rt="b" title="' + esc(tr('review.bold', null, 'Bold') + ' (Ctrl+B)') + '">B</button>' +
-                            '<button type="button" class="ir-rev-tool ir-rev-tool-i" data-rt="i" title="' + esc(tr('review.italic', null, 'Italic') + ' (Ctrl+I)') + '">I</button>' +
-                            '<button type="button" class="ir-rev-tool" data-rt="blockquote" title="' + esc(tr('review.quote', null, 'Quote')) + '">❝</button>' +
-                            '<button type="button" class="ir-rev-tool" data-rt="a" title="' + esc(tr('review.link', null, 'Link')) + '">🔗</button>' +
-                            '<button type="button" class="ir-rev-tool ir-rev-tool-pv" data-rt="preview" title="' + esc(tr('review.preview', null, 'Preview')) + '">' + esc(tr('review.preview', null, 'Preview')) + '</button>' +
+                        '<div class="ir-rev-field">' +
+                        '<div class="ir-rev-tools" role="toolbar">' +
+                            '<button type="button" class="ir-rev-tool ir-rev-tool-b" data-rt="b" title="' + esc(tr('review.bold', null, 'Bold') + ' (Ctrl+B)') + '" aria-label="' + esc(tr('review.bold', null, 'Bold')) + '">B</button>' +
+                            '<button type="button" class="ir-rev-tool ir-rev-tool-i" data-rt="i" title="' + esc(tr('review.italic', null, 'Italic') + ' (Ctrl+I)') + '" aria-label="' + esc(tr('review.italic', null, 'Italic')) + '">I</button>' +
+                            '<button type="button" class="ir-rev-tool ir-rev-tool-q" data-rt="blockquote" title="' + esc(tr('review.quote', null, 'Quote')) + '" aria-label="' + esc(tr('review.quote', null, 'Quote')) + '">“</button>' +
+                            '<button type="button" class="ir-rev-tool" data-rt="a" title="' + esc(tr('review.link', null, 'Link')) + '" aria-label="' + esc(tr('review.link', null, 'Link')) + '">' +
+                                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>' +
+                            '</button>' +
                             '<span class="ir-rev-tools-gap"></span>' +
-                            '<label class="ir-rev-spoil"><input type="checkbox" class="ir-rev-spoil-cb" /> <span>' + esc(tr('review.contains_spoilers', null, 'Contains spoilers')) + '</span></label>' +
+                            '<button type="button" class="ir-rev-tool ir-rev-tool-pv" data-rt="preview" aria-pressed="false">' + esc(tr('review.preview', null, 'Preview')) + '</button>' +
                         '</div>' +
                         '<div class="ir-rev-preview" style="display:none" data-empty="' + esc(tr('review.preview_empty', null, 'Nothing to preview yet.')) + '"></div>' +
-                        '<textarea class="ir-rev" placeholder="' + esc(tr('ui.panel.review_placeholder', null, 'Add a review (optional)\u2026')) + '" maxlength="' + (_STARTRACK_CONFIG.maxReviewLength || 10000) + '" rows="2"></textarea>' +
-                        '<span class="ir-rev-hint">0 / ' + (_STARTRACK_CONFIG.maxReviewLength || 10000) + '</span>' +
+                        '<textarea class="ir-rev" placeholder="' + esc(tr('ui.panel.review_placeholder', null, 'Add a review (optional)\u2026')) + '" maxlength="' + (_STARTRACK_CONFIG.maxReviewLength || 10000) + '" rows="4"></textarea>' +
+                        '</div>' +
+                        '<div class="ir-rev-foot">' +
+                            '<label class="ir-rev-spoil"><input type="checkbox" class="ir-rev-spoil-cb" /><span>' + esc(tr('review.contains_spoilers', null, 'Contains spoilers')) + '</span></label>' +
+                            '<span class="ir-rev-hint">0 / ' + (_STARTRACK_CONFIG.maxReviewLength || 10000) + '</span>' +
+                        '</div>' +
                     '</div>' +
                     '<div class="ir-submit-row">' +
                         '<button class="ir-submit">\u2605 Save Rating</button>' +
@@ -7135,7 +7173,7 @@
                 var hasRev = r.review && r.review.trim();
                 return '<div class="ir-li">' +
                     '<div class="ir-li-top">' +
-                        '<span class="ir-ln">' + esc(r.userName) + (hasRev ? ' \u2026' : '') + '</span>' +
+                        '<span class="ir-ln">' + esc(r.userName) + '</span>' +
                         '<span class="ir-ls">' + starsText(r.stars) + '</span>' +
                         '<span class="ir-lv">' + timeAgo(r.ratedAt) + '</span>' +
                     '</div>' +
@@ -7144,14 +7182,40 @@
               }).join('')
             : '<p class="ir-empty">No ratings yet \u2013 be the first!</p>';
 
-        listEl.querySelectorAll('.ir-ln').forEach(function (nameEl) {
-            nameEl.addEventListener('click', function () {
-                var rev2 = nameEl.closest('.ir-li').querySelector('.ir-li-review');
-                if (rev2) rev2.classList.toggle('ir-open');
-            });
-        });
+        _clampReviews(listEl);
 
         upsertPageBadge(data);
+    }
+
+    // Long reviews show their first lines with a Read more, as on Letterboxd.
+    // Measured after layout, so only reviews that really overflow get one.
+    function _clampReviews(listEl) {
+        if (!listEl) return;
+        listEl.querySelectorAll('.ir-li-review').forEach(function (box) {
+            if (box.classList.contains('ir-spoil')) return;   // already folded
+            box.classList.add('ir-clamp');
+        });
+        var measure = function () {
+            listEl.querySelectorAll('.ir-li-review.ir-clamp').forEach(function (box) {
+                if (box.scrollHeight - box.clientHeight < 4) { box.classList.remove('ir-clamp'); return; }
+                if (box.nextElementSibling && box.nextElementSibling.classList.contains('ir-li-more')) return;
+                var more = document.createElement('button');
+                more.type = 'button';
+                more.className = 'ir-li-more';
+                more.textContent = tr('review.read_more', null, 'Read more');
+                more.setAttribute('aria-expanded', 'false');
+                more.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    var opening = box.classList.contains('ir-clamp');
+                    box.classList.toggle('ir-clamp', !opening);
+                    more.textContent = opening ? tr('review.read_less', null, 'Show less') : tr('review.read_more', null, 'Read more');
+                    more.setAttribute('aria-expanded', opening ? 'true' : 'false');
+                });
+                box.parentNode.insertBefore(more, box.nextSibling);
+            });
+        };
+        if (listEl.offsetParent) measure();
+        else listEl._irMeasure = measure;   // list is collapsed; measure when shown
     }
 
     // ── Render: recent panel (home screen) ────────────────────────────────
@@ -7399,6 +7463,10 @@
                     var _mx = _STARTRACK_CONFIG.maxReviewLength || 10000;
                     rev.setAttribute('maxlength', _mx);
                     if (revHint) revHint.textContent = rev.value.length + ' / ' + _mx;
+                    setTimeout(function () {
+                        _revFit(rev);
+                        if (listEl && listEl._irMeasure && listEl.offsetParent) { var m1 = listEl._irMeasure; listEl._irMeasure = null; m1(); }
+                    }, 0);
                 }
                 // Always reset to the correct primary view when opening. Prevents
                 // a stale Letterboxd sync view from being shown on re-open and
@@ -7430,11 +7498,12 @@
         tb && tb.addEventListener('click', function () {
             listOpen = !listOpen;
             listEl.style.display = listOpen ? 'block' : 'none';
+            if (listOpen && listEl._irMeasure) { var m0 = listEl._irMeasure; listEl._irMeasure = null; m0(); }
             tb.textContent = listOpen ? 'Hide ratings \u25b4' : 'Show all ratings \u25be';
         });
 
         if (rev) {
-            rev.addEventListener('input', function () { if (revHint) revHint.textContent = rev.value.length + ' / ' + (_STARTRACK_CONFIG.maxReviewLength || 10000); });
+            rev.addEventListener('input', function () { if (revHint) revHint.textContent = rev.value.length + ' / ' + (_STARTRACK_CONFIG.maxReviewLength || 10000); _revFit(rev); });
             rev.addEventListener('click', function (e) { e.stopPropagation(); });
 
             // Ctrl/Cmd+B and +I, as in Letterboxd's own box.
@@ -7453,8 +7522,8 @@
         var revPvBtn = el.querySelector('.ir-rev-tool-pv');
         _revShowEditor = function () {
             if (revPv) revPv.style.display = 'none';
-            if (rev) rev.style.display = '';
-            if (revPvBtn) revPvBtn.classList.remove('ir-on');
+            if (rev) { rev.style.display = ''; _revFit(rev); }
+            if (revPvBtn) { revPvBtn.classList.remove('ir-on'); revPvBtn.setAttribute('aria-pressed', 'false'); }
         };
         el.querySelectorAll('.ir-rev-tool').forEach(function (btn) {
             btn.addEventListener('click', function (e) {
@@ -7465,13 +7534,16 @@
                     var showing = revPv && revPv.style.display !== 'none';
                     if (showing) { _revShowEditor(); rev.focus(); return; }
                     if (revPv) { revPv.innerHTML = reviewHtml(rev.value.trim()); revPv.style.display = ''; }
+                    if (revPv) revPv.style.minHeight = (rev.offsetHeight || 92) + 'px';
                     rev.style.display = 'none';
                     btn.classList.add('ir-on');
+                    btn.setAttribute('aria-pressed', 'true');
                     return;
                 }
                 _revShowEditor();
                 if (t === 'a') _revLink(rev);
                 else _revWrap(rev, '<' + t + '>', '</' + t + '>');
+                _revFit(rev);
             });
         });
         var revSpoilLbl = el.querySelector('.ir-rev-spoil');

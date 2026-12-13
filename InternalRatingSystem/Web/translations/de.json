@@ -770,5 +770,7 @@
   "review.contains_spoilers": "Enthält Spoiler",
   "review.spoilers_tag": "Spoiler",
   "review.spoilers_hidden": "Diese Rezension enthält Spoiler.",
-  "review.spoilers_show": "Anzeigen"
+  "review.spoilers_show": "Anzeigen",
+  "review.read_more": "Weiterlesen",
+  "review.read_less": "Weniger anzeigen"
 }

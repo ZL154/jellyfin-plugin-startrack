@@ -770,5 +770,7 @@
   "review.contains_spoilers": "包含剧透",
   "review.spoilers_tag": "剧透",
   "review.spoilers_hidden": "此评论包含剧透。",
-  "review.spoilers_show": "显示"
+  "review.spoilers_show": "显示",
+  "review.read_more": "阅读更多",
+  "review.read_less": "收起"
 }

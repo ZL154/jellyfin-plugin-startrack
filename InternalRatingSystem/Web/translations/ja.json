@@ -770,5 +770,7 @@
   "review.contains_spoilers": "ネタバレを含む",
   "review.spoilers_tag": "ネタバレ",
   "review.spoilers_hidden": "このレビューにはネタバレが含まれています。",
-  "review.spoilers_show": "表示"
+  "review.spoilers_show": "表示",
+  "review.read_more": "続きを読む",
+  "review.read_less": "閉じる"
 }

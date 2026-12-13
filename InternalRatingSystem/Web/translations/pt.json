@@ -770,5 +770,7 @@
   "review.contains_spoilers": "Contém spoilers",
   "review.spoilers_tag": "Spoilers",
   "review.spoilers_hidden": "Esta crítica contém spoilers.",
-  "review.spoilers_show": "Mostrar"
+  "review.spoilers_show": "Mostrar",
+  "review.read_more": "Ler mais",
+  "review.read_less": "Mostrar menos"
 }
