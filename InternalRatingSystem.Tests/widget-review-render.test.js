@@ -118,6 +118,20 @@ test('the author sees their own spoiler review, tagged', () => {
     assert.ok(out.includes('ir-spoil-tag'));
 });
 
+test('a full-view spoiler review is covered, even for its author', () => {
+    for (const mine of [false, true]) {
+        const out = reviewBlock('div', 'x', '<b>He dies</b>', true, mine, true);
+        assert.ok(out.includes('ir-spoil-cover'), out);
+        assert.ok(out.includes('ir-spoil-show'), out);
+        assert.ok(/<span class="ir-spoil-body" hidden><b>He dies<\/b><\/span>/.test(out), out);
+        assert.ok(/class="ir-spoil-blur" aria-hidden="true"/.test(out), out);
+    }
+});
+
+test('the cover is only for spoiler reviews', () => {
+    assert.equal(reviewBlock('div', 'x', 'fine', false, false, true), '<div class="x ir-rv">fine</div>');
+});
+
 test('a review without spoilers is shown as is', () => {
     assert.equal(reviewBlock('div', 'x', 'fine', false, false), '<div class="x ir-rv">fine</div>');
 });

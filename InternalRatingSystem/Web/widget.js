@@ -516,9 +516,26 @@
     }
 
     // One review, ready to drop into a row. Someone else's spoiler review is
-    // held behind a Show button (the author always sees their own).
-    function reviewBlock(tag, cls, text, spoilers, isMine) {
+    // held behind a Show button. Where reviews are read in full (cover=true)
+    // a spoiler review sits under a blurred cover with a Show button, the
+    // author's own included; one-line previews keep the short notice and
+    // show the author their own text, tagged.
+    function reviewBlock(tag, cls, text, spoilers, isMine, cover) {
         var body = reviewHtml(text);
+        if (spoilers && cover) {
+            _wireSpoilers();
+            var inner = tag === 'span' ? 'span' : 'div';
+            return '<' + tag + ' class="' + cls + ' ir-rv ir-spoil ir-spoil-covered">' +
+                '<' + inner + ' class="ir-spoil-cover">' +
+                    '<' + inner + ' class="ir-spoil-blur" aria-hidden="true">' + body + '</' + inner + '>' +
+                    '<' + inner + ' class="ir-spoil-veil">' +
+                        '<span class="ir-spoil-note">' + esc(tr('review.spoilers_hidden', null, 'This review contains spoilers.')) + '</span>' +
+                        '<button type="button" class="ir-spoil-show">' + esc(tr('review.spoilers_show', null, 'Show')) + '</button>' +
+                    '</' + inner + '>' +
+                '</' + inner + '>' +
+                '<span class="ir-spoil-body" hidden>' + body + '</span>' +
+            '</' + tag + '>';
+        }
         if (!spoilers || isMine) {
             return '<' + tag + ' class="' + cls + ' ir-rv' + (spoilers ? ' ir-rv-spoil-mine' : '') + '">' +
                 (spoilers ? '<span class="ir-spoil-tag">' + esc(tr('review.spoilers_tag', null, 'Spoilers')) + '</span> ' : '') +
@@ -549,10 +566,18 @@
             if (!body) return;
             body.hidden = false;
             box.classList.remove('ir-spoil');
+            box.classList.remove('ir-spoil-covered');
             box.classList.add('ir-spoil-open');
+            var cov = box.querySelector('.ir-spoil-cover');
+            if (cov) { cov.remove(); box.classList.add('ir-spoil-uncovered'); }
             var note = box.querySelector('.ir-spoil-note');
             if (note) note.remove();
-            btn.remove();
+            if (btn.parentNode) btn.remove();
+            // Keep it clear, once open, that this one has spoilers.
+            var tagEl = document.createElement('span');
+            tagEl.className = 'ir-spoil-tag';
+            tagEl.textContent = tr('review.spoilers_tag', null, 'Spoilers');
+            body.insertBefore(tagEl, body.firstChild);
             var lst = box.closest('.ir-list');
             if (lst) _clampReviews(lst);
         }, true);
@@ -870,7 +895,19 @@
             '.ir-li-top .ir-lv{margin-left:auto!important}',
             '.ir-li-review{font-size:.97em!important;color:rgba(255,255,255,.8)!important;margin-top:7px!important;line-height:1.6!important;word-break:break-word!important;overflow-wrap:anywhere!important}',
             '.ir-li-review.ir-clamp{display:-webkit-box!important;-webkit-line-clamp:6!important;-webkit-box-orient:vertical!important;overflow:hidden!important}',
-            '.ir-li-review .ir-spoil-tag{display:block!important;width:-webkit-max-content!important;width:max-content!important;margin:0 0 6px!important}',
+            // The cover: the review blurred past reading, a veil, and Show.
+            // Without blur support (old TV browsers) the text is not drawn at
+            // all, so nothing leaks; the veil alone is the cover.
+            '.ir-spoil-cover{position:relative!important;display:block!important;min-height:76px!important;max-height:92px!important;overflow:hidden!important;border-radius:8px!important;background:rgba(255,255,255,.04)!important;margin-top:2px!important}',
+            '.ir-spoil-blur{display:block!important;visibility:hidden!important;padding:8px 12px!important;line-height:1.6!important;color:rgba(255,255,255,.7)!important;user-select:none!important;pointer-events:none!important}',
+            '@supports ((filter:blur(6px)) or (-webkit-filter:blur(6px))){.ir-spoil-blur{visibility:visible!important;-webkit-filter:blur(6px)!important;filter:blur(6px)!important;opacity:.6!important}}',
+            '.ir-spoil-veil{position:absolute!important;inset:0!important;top:0!important;left:0!important;right:0!important;bottom:0!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:6px!important;text-align:center!important;padding:8px 12px!important;background:rgba(14,14,14,.45)!important}',
+            '.ir-spoil-veil .ir-spoil-note{color:rgba(255,255,255,.78)!important;font-size:.9em!important}',
+            '.ir-spoil-veil .ir-spoil-show{margin:0!important;padding:6px 16px!important;border-radius:999px!important;background:rgba(244,196,48,.14)!important;border:1px solid rgba(244,196,48,.5)!important;text-decoration:none!important;font-size:.88em!important}',
+            '.ir-spoil-veil .ir-spoil-show:hover{background:rgba(244,196,48,.24)!important;color:#ffd84d!important}',
+            '.ir-spoil-covered{font-style:normal!important;border-left:none!important;padding-left:0!important}',
+            '.ir-spoil-uncovered .ir-spoil-body{display:block!important}',
+            '.ir-li-review .ir-spoil-tag,.ir-spoil-uncovered .ir-spoil-tag{display:block!important;width:-webkit-max-content!important;width:max-content!important;margin:0 0 6px!important}',
             '.ir-li-more{background:none!important;border:none!important;color:rgba(255,255,255,.55)!important;font-size:.82em!important;font-weight:600!important;padding:4px 0 0!important;cursor:pointer!important;letter-spacing:.02em!important}',
             '.ir-li-more:hover{color:#f4c430!important}',
             '.ir-li-more:focus-visible{outline:2px solid #f4c430!important;outline-offset:2px!important;border-radius:3px!important}',
@@ -4423,7 +4460,7 @@
                         (item.rewatch ? '<span class="ir-ov-diary-rewatch">Rewatch</span>' : '') +
                     '</div>' +
                     '<div class="ir-ov-diary-meta">' + metaParts.join(' \u00b7 ') + '</div>' +
-                    (item.review ? reviewBlock('div', 'ir-ov-diary-review', item.review, item.containsSpoilers, !item.userId || _isMe(item.userId)) : '') +
+                    (item.review ? reviewBlock('div', 'ir-ov-diary-review', item.review, item.containsSpoilers, !item.userId || _isMe(item.userId), true) : '') +
                 '</div>';
             row.addEventListener('click', function () { navigateToItem(item.itemId); });
             container.appendChild(row);
@@ -4694,7 +4731,7 @@
                                 stars + ' ' +
                                 '<span class="ir-ov-review-date">' + esc(dateStr) + '</span>' +
                             '</div>' +
-                            reviewBlock('div', 'ir-ov-review-text', r.review, r.containsSpoilers, _isMe(r.userId)) +
+                            reviewBlock('div', 'ir-ov-review-text', r.review, r.containsSpoilers, _isMe(r.userId), true) +
                         '</div>';
                     item.addEventListener('click', function () { navigateToItem(r.itemId); });
                     feed.appendChild(item);
@@ -7177,7 +7214,7 @@
                         '<span class="ir-ls">' + starsText(r.stars) + '</span>' +
                         '<span class="ir-lv">' + timeAgo(r.ratedAt) + '</span>' +
                     '</div>' +
-                    (hasRev ? reviewBlock('div', 'ir-li-review', r.review, r.containsSpoilers, _isMe(r.userId)) : '') +
+                    (hasRev ? reviewBlock('div', 'ir-li-review', r.review, r.containsSpoilers, _isMe(r.userId), true) : '') +
                 '</div>';
               }).join('')
             : '<p class="ir-empty">No ratings yet \u2013 be the first!</p>';
