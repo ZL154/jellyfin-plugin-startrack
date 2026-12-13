@@ -43,7 +43,7 @@ const context = {
     _wireSpoilers: () => {},
 };
 vm.createContext(context);
-vm.runInContext(simple[0] + '\n' + extractFunction('reviewHtml') + '\n' + extractFunction('_isMe') + '\n' +
+vm.runInContext(simple[0] + '\n' + extractFunction('reviewHtml') + '\n' + extractFunction('reviewSnippet') + '\n' + extractFunction('_isMe') + '\n' +
     extractFunction('reviewBlock') + '\nthis.reviewHtml = reviewHtml; this.reviewBlock = reviewBlock; this._isMe = _isMe;', context);
 const { reviewHtml, reviewBlock, _isMe } = context;
 
@@ -130,6 +130,14 @@ test('a full-view spoiler review is covered, even for its author', () => {
 
 test('the cover is only for spoiler reviews', () => {
     assert.equal(reviewBlock('div', 'x', 'fine', false, false, true), '<div class="x ir-rv">fine</div>');
+});
+
+test('a one-line preview is plain text with no line breaks or tags', () => {
+    const out = reviewBlock('div', 'x', '<i><b>First</b></i>\n\nSecond <blockquote>q</blockquote> <a href="https://a.com">link</a>', false, false, 'line');
+    assert.equal(out, '<div class="x ir-rv">First Second q link</div>');
+    const spoil = reviewBlock('div', 'x', 'He\n<b>dies</b>', true, false, 'line');
+    assert.ok(/<span class="ir-spoil-body" hidden>He dies<\/span>/.test(spoil), spoil);
+    assert.ok(!reviewBlock('div', 'x', '<script>x</script>&', false, false, 'line').includes('<script'));
 });
 
 test('a review without spoilers is shown as is', () => {

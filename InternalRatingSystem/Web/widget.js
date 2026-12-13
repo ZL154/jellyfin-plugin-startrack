@@ -509,6 +509,17 @@
         return out.replace(/\r?\n/g, '<br>');
     }
 
+    // The review as one line of plain text: tags dropped, breaks and runs of
+    // space collapsed, then escaped.
+    function reviewSnippet(text) {
+        var s = String(text == null ? '' : text)
+            .replace(/<[^>]*>/g, ' ')
+            .replace(/&nbsp;/gi, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        return esc(s);
+    }
+
     function _isMe(userId) {
         var me = getUserId();
         if (!me || !userId) return false;
@@ -520,8 +531,12 @@
     // a spoiler review sits under a blurred cover with a Show button, the
     // author's own included; one-line previews keep the short notice and
     // show the author their own text, tagged.
-    function reviewBlock(tag, cls, text, spoilers, isMine, cover) {
-        var body = reviewHtml(text);
+    // mode: true = full view (spoilers get the cover); 'line' = a one-line
+    // preview on a poster card or feed row, where formatting and line breaks
+    // would push the text up over the poster, so it is plain text.
+    function reviewBlock(tag, cls, text, spoilers, isMine, mode) {
+        var cover = mode === true;
+        var body = mode === 'line' ? reviewSnippet(text) : reviewHtml(text);
         if (spoilers && cover) {
             _wireSpoilers();
             var inner = tag === 'span' ? 'span' : 'div';
@@ -4116,7 +4131,7 @@
                 '<div class="ir-ov-card-name" title="' + esc(item.name || '') + '">' + esc(item.name || item.itemId) + '</div>' +
                 (metaParts.length ? '<div class="ir-ov-card-meta">' + esc(metaParts.join(' \u00b7 ')) + '</div>' : '') +
                 wantedByLine +
-                (item.review && opts.showReview ? reviewBlock('div', 'ir-ov-card-rev', item.review, item.containsSpoilers, !item.userId || _isMe(item.userId)) : '') +
+                (item.review && opts.showReview ? reviewBlock('div', 'ir-ov-card-rev', item.review, item.containsSpoilers, !item.userId || _isMe(item.userId), 'line') : '') +
             '</div>';
 
         // Wire the hover action buttons. We stop propagation so clicking an
@@ -5294,7 +5309,7 @@
                             (e.stars != null ? ' ' + starRowHtml(e.stars) : '') +
                             (e.rewatch && e.kind !== 'rating' ? ' <span class="ir-act-rewatch">rewatch</span>' : '') +
                         '</span>' +
-                        (e.review ? reviewBlock('span', 'ir-act-review', e.review, e.containsSpoilers, _isMe(e.userId)) : '') +
+                        (e.review ? reviewBlock('span', 'ir-act-review', e.review, e.containsSpoilers, _isMe(e.userId), 'line') : '') +
                         '<span class="ir-act-when">' + esc(fmtDate(e.when)) + '</span>' +
                     '</span>' +
                 '</li>';
@@ -7328,7 +7343,7 @@
                     '<div class="ir-rec-info">' +
                         '<div class="ir-rec-name">' + esc(name) + '</div>' +
                         '<div class="ir-rec-meta">' + byLine + (m.year ? m.year + ' \u00b7 ' : '') + timeAgo(r.ratedAt) + '</div>' +
-                        (r.review ? reviewBlock('div', 'ir-rec-rev', r.review, r.containsSpoilers, !isCommunity || _isMe(r.userId)) : '') +
+                        (r.review ? reviewBlock('div', 'ir-rec-rev', r.review, r.containsSpoilers, !isCommunity || _isMe(r.userId), 'line') : '') +
                     '</div>' +
                     '<span class="ir-rec-stars">' + _fmtScoreStar(r.stars) + '</span>' +
                 '</div>';
