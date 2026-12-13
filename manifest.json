@@ -13,7 +13,7 @@
         "changelog": "NEW: Year in Review, a recap of each member's year with films, hours, top five, month by month and ratings charts, favourite genres, directors and actors, most liked and longest review, and a one-line summary to copy. Reviews: a roomier editor with formatting and preview; write in full screen and rate, log the watch and save from there; drafts survive leaving the page; spoiler reviews sit under a blurred cover until clicked; likes on members' reviews. The Letterboxd sync imports your reviews with spoiler flag and formatting, backfills older ones on a full sync, and no longer deletes reviews written in StarTrack; Serializd pushes carry the spoiler flag. Short review previews no longer cover posters, and the rating panel is easier to use with a TV remote and on phones.",
         "targetAbi": "12.0.0.0",
         "sourceUrl": "https://github.com/ZL154/jellyfin-plugin-startrack/releases/download/v1.8.4/Jellyfin.Plugin.InternalRating_1.8.4.1.zip",
-        "checksum": "",
+        "checksum": "7764c55de31d922f5f2002ef89b483c8",
         "timestamp": "2026-12-13T21:14:00Z"
       },
       {
@@ -21,7 +21,7 @@
         "changelog": "NEW: Year in Review, a recap of each member's year with films, hours, top five, month by month and ratings charts, favourite genres, directors and actors, most liked and longest review, and a one-line summary to copy. Reviews: a roomier editor with formatting and preview; write in full screen and rate, log the watch and save from there; drafts survive leaving the page; spoiler reviews sit under a blurred cover until clicked; likes on members' reviews. The Letterboxd sync imports your reviews with spoiler flag and formatting, backfills older ones on a full sync, and no longer deletes reviews written in StarTrack; Serializd pushes carry the spoiler flag. Short review previews no longer cover posters, and the rating panel is easier to use with a TV remote and on phones.",
         "targetAbi": "10.11.0.0",
         "sourceUrl": "https://github.com/ZL154/jellyfin-plugin-startrack/releases/download/v1.8.4/Jellyfin.Plugin.InternalRating_1.8.4.0.zip",
-        "checksum": "",
+        "checksum": "7ef80f34e7b634979767d661d36d108a",
         "timestamp": "2026-12-13T21:14:00Z"
       },
       {
