@@ -9,6 +9,22 @@
     "imageUrl": "https://cdn.jsdelivr.net/gh/ZL154/jellyfin-plugin-startrack@main/assets/logo.svg",
     "versions": [
       {
+        "version": "1.8.4.1",
+        "changelog": "NEW: Year in Review, a recap of each member's year with films, hours, top five, month by month and ratings charts, favourite genres, directors and actors, most liked and longest review, and a one-line summary to copy. Reviews: a roomier editor with formatting and preview; write in full screen and rate, log the watch and save from there; drafts survive leaving the page; spoiler reviews sit under a blurred cover until clicked; likes on members' reviews. The Letterboxd sync imports your reviews with spoiler flag and formatting, backfills older ones on a full sync, and no longer deletes reviews written in StarTrack; Serializd pushes carry the spoiler flag. Short review previews no longer cover posters, and the rating panel is easier to use with a TV remote and on phones.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/ZL154/jellyfin-plugin-startrack/releases/download/v1.8.4/Jellyfin.Plugin.InternalRating_1.8.4.1.zip",
+        "checksum": "",
+        "timestamp": "2026-12-13T21:14:00Z"
+      },
+      {
+        "version": "1.8.4.0",
+        "changelog": "NEW: Year in Review, a recap of each member's year with films, hours, top five, month by month and ratings charts, favourite genres, directors and actors, most liked and longest review, and a one-line summary to copy. Reviews: a roomier editor with formatting and preview; write in full screen and rate, log the watch and save from there; drafts survive leaving the page; spoiler reviews sit under a blurred cover until clicked; likes on members' reviews. The Letterboxd sync imports your reviews with spoiler flag and formatting, backfills older ones on a full sync, and no longer deletes reviews written in StarTrack; Serializd pushes carry the spoiler flag. Short review previews no longer cover posters, and the rating panel is easier to use with a TV remote and on phones.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/ZL154/jellyfin-plugin-startrack/releases/download/v1.8.4/Jellyfin.Plugin.InternalRating_1.8.4.0.zip",
+        "checksum": "",
+        "timestamp": "2026-12-13T21:14:00Z"
+      },
+      {
         "version": "1.8.3.1",
         "changelog": "FIXES: during a binge the post-playback rating prompt now asks about each episode that finished, by name, instead of nothing or the episode just started, and waits behind one already on screen so none are skipped (#34, thanks autolusi). Yamtrack sync no longer adds every film again on every sync, filed as Planning: it reads what Yamtrack already tracks, updates those entries, adds only the rest, marks rated titles Completed and keeps half stars, and if it cannot read your Yamtrack it writes nothing and says why - including when the Yamtrack build has no REST API, which the published Yamtrack image does not ship yet (#35, thanks captmaltese). Films your library shows under a translated title now match Letterboxd and the sync services under their original title (#36, thanks freakens). StarTrack no longer makes the server's /api-docs/openapi.json fail: a type name it shared with Jellyfin broke it for the whole server since 1.2.0. An expired Trakt login now says to reconnect instead of showing a bare 400 error.",
         "targetAbi": "12.0.0.0",

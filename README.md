@@ -7,7 +7,7 @@
 ![Jellyfin](https://img.shields.io/badge/Jellyfin-10.11%20%7C%2012-CC0000?style=for-the-badge&labelColor=0d0d0d&logo=jellyfin&logoColor=white)
 ![.NET](https://img.shields.io/badge/.NET-9%20%7C%2010-CC0000?style=for-the-badge&labelColor=0d0d0d&logo=dotnet&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-CC0000?style=for-the-badge&labelColor=0d0d0d)
-![Version](https://img.shields.io/badge/Version-1.8.3-CC0000?style=for-the-badge&labelColor=0d0d0d)
+![Version](https://img.shields.io/badge/Version-1.8.4-CC0000?style=for-the-badge&labelColor=0d0d0d)
 
 **Letterboxd-style ratings, watchlist, lists & social layer for Jellyfin**
 
@@ -29,7 +29,7 @@
 - [Data storage](#data-storage)
 - [Building from source](#building-from-source)
 - [Contributing](#contributing)
-- [Changelog](#changelog) - release notes from 1.8.2 back to 1.4
+- [Changelog](#changelog) - release notes from 1.8.3 back to 1.4
 - [Support the project](#-support-the-project)
 - [License](#license)
 
@@ -45,17 +45,30 @@ Designed to integrate cleanly with modern Jellyfin setups: desktop, mobile, TV/w
 
 ## Features
 
-### 🆕 New in 1.8.3
+### 🆕 New in 1.8.4
 
-A fix release, almost all of it reported by people using StarTrack.
+Reviews get the Letterboxd treatment, and every member gets a Year in Review.
 
-**Fixes**
+**Year in Review**
 
-- **The rating prompt keeps up with a binge** ([#34](https://github.com/ZL154/jellyfin-plugin-startrack/issues/34)). When the next episode autoplays, StarTrack now asks about the episode that just finished, by name (*Series - S01E02 Title*), instead of asking nothing, or asking about the episode you have just started. If a prompt is still on screen the next one waits its turn, so none are skipped, and while an episode is playing the prompt does not take the TV remote's focus. Thanks @autolusi.
-- **Yamtrack sync stopped creating duplicates** ([#35](https://github.com/ZL154/jellyfin-plugin-startrack/issues/35)). It added every film again on every ten-minute sync, roughly ten copies of each over two days, all filed as *Planning*. It now reads what Yamtrack already tracks, updates those entries, adds only the rest, marks rated titles *Completed* and keeps half stars. If it cannot read your Yamtrack it writes nothing and says why. Native Yamtrack sync needs a Yamtrack with a REST API, which the published Yamtrack image does not ship yet (dev builds and forks such as Floppy do); against the published one, sync now says exactly that, and the CSV export below still works with any version. Thanks @captmaltese.
-- **Films in a translated library match under their original title** ([#36](https://github.com/ZL154/jellyfin-plugin-startrack/issues/36)). A film Jellyfin shows as *Cadena perpetua* now matches Letterboxd's *The Shawshank Redemption*: imports accept either title, and the Letterboxd push, exports and the sync services send the original. Thanks @freakens.
-- **StarTrack no longer breaks your server's API documentation.** Since 1.2.0 one of its type names clashed with one of Jellyfin's, which made `/api-docs/openapi.json` fail for the whole server, and with it Swagger and anything else that reads it. Nothing in StarTrack itself misbehaved, which is why it went unnoticed. If that page still fails after updating, another plugin is responsible, and the server log names it.
-- **An expired Trakt login says so.** When Trakt will not renew StarTrack's saved login, the Trakt card now tells you to reconnect Trakt, instead of showing *400 (Bad Request)* on every sync.
+- **A recap of each member's year**: films, hours, days with a film, the five highest rated, a month by month chart, how the ratings spread, favourite genres, directors, actors and decade, the most liked and longest review, and the first and latest film of the year. Open it from the banner at the top of a profile's stats or from any year page, switch years with the chips, and **Copy summary** for a one-line recap to share. Hidden stats stay hidden, and other people's spoiler reviews are not quoted.
+
+**Writing reviews**
+
+- **A roomier editor** with bold, italic, quote and link buttons and a live preview.
+- **Write in full screen**: the expand button opens a large writing view with the poster, title and stars, where you can rate, tick **Watched on** to log it in your diary, and save. **Log a watch** has a **Write a review** button that goes straight there. Esc, or Back on a TV remote, closes it.
+- **Drafts**: a half-written review is waiting when you come back to the film; **Discard** puts the saved version back.
+- **Spoilers**: tick **Contains spoilers** and the review sits under a blurred cover until a reader clicks **Show**.
+- **Likes**: a heart under each member's review, with a count. You can't like your own.
+- Short previews on posters, the activity feed and recommendations are a single plain line, so they no longer climb over the poster.
+
+**Letterboxd reviews come across**
+
+- The Letterboxd sync imports your reviews with your ratings, spoiler flag and formatting included, and a full sync backfills older reviews from your review pages. It no longer deletes reviews you wrote in StarTrack, and pushes to Serializd carry the spoiler flag and plain text.
+
+**Also**
+
+- Easier on TV and phones: the remote reaches every checkbox and date field in the rating panel, and touch targets are larger.
 
 ### ⭐ Ratings & reviews
 - **Half-star ratings** (0.5 – 5★) per item, per user
@@ -403,8 +416,8 @@ StarTrack ships **two**, built from the same source:
 
 | Your Jellyfin | Version to install | Ends in | .NET |
 |---|---|---|---|
-| **10.11.x** | `1.8.3.0` | `.0` | 9 |
-| **12.x**    | `1.8.3.1` | `.1` | 10 |
+| **10.11.x** | `1.8.4.0` | `.0` | 9 |
+| **12.x**    | `1.8.4.1` | `.1` | 10 |
 
 **Installing from the repository? Ignore all of this** — the catalogue only
 offers your server the build it can run. This matters only for manual installs.
@@ -703,6 +716,18 @@ Issues and pull requests are welcome.
 ## Changelog
 
 What is new in the current release stays at the top of [Features](#features); everything it describes is also folded into the feature sections above, so those read as a description of StarTrack today. Older release notes live here.
+
+### New in 1.8.3
+
+A fix release, almost all of it reported by people using StarTrack.
+
+**Fixes**
+
+- **The rating prompt keeps up with a binge** ([#34](https://github.com/ZL154/jellyfin-plugin-startrack/issues/34)). When the next episode autoplays, StarTrack now asks about the episode that just finished, by name (*Series - S01E02 Title*), instead of asking nothing, or asking about the episode you have just started. If a prompt is still on screen the next one waits its turn, so none are skipped, and while an episode is playing the prompt does not take the TV remote's focus. Thanks @autolusi.
+- **Yamtrack sync stopped creating duplicates** ([#35](https://github.com/ZL154/jellyfin-plugin-startrack/issues/35)). It added every film again on every ten-minute sync, roughly ten copies of each over two days, all filed as *Planning*. It now reads what Yamtrack already tracks, updates those entries, adds only the rest, marks rated titles *Completed* and keeps half stars. If it cannot read your Yamtrack it writes nothing and says why. Native Yamtrack sync needs a Yamtrack with a REST API, which the published Yamtrack image does not ship yet (dev builds and forks such as Floppy do); against the published one, sync now says exactly that, and the CSV export below still works with any version. Thanks @captmaltese.
+- **Films in a translated library match under their original title** ([#36](https://github.com/ZL154/jellyfin-plugin-startrack/issues/36)). A film Jellyfin shows as *Cadena perpetua* now matches Letterboxd's *The Shawshank Redemption*: imports accept either title, and the Letterboxd push, exports and the sync services send the original. Thanks @freakens.
+- **StarTrack no longer breaks your server's API documentation.** Since 1.2.0 one of its type names clashed with one of Jellyfin's, which made `/api-docs/openapi.json` fail for the whole server, and with it Swagger and anything else that reads it. Nothing in StarTrack itself misbehaved, which is why it went unnoticed. If that page still fails after updating, another plugin is responsible, and the server log names it.
+- **An expired Trakt login says so.** When Trakt will not renew StarTrack's saved login, the Trakt card now tells you to reconnect Trakt, instead of showing *400 (Bad Request)* on every sync.
 
 ### New in 1.8.2
 
