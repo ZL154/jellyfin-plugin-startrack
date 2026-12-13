@@ -776,5 +776,17 @@
   "review.your_review": "La tua recensione",
   "review.expand": "Scrivi a schermo intero",
   "review.collapse": "Esci da schermo intero",
-  "review.done": "Fatto"
+  "review.save": "Salva",
+  "review.watched_on": "Visto il",
+  "review.need_rating": "Scegli un voto o spunta «Visto il».",
+  "review.saving": "Salvataggio…",
+  "review.saved": "Salvato",
+  "review.save_failed": "Impossibile salvare. Riprova.",
+  "review.write_review": "Scrivi una recensione",
+  "review.draft_restored": "Bozza non salvata ripristinata.",
+  "review.draft_discard": "Scarta",
+  "review.like": "Mi piace",
+  "review.liked": "Ti piace",
+  "review.like_count_one": "1 mi piace",
+  "review.like_count": "{n} mi piace"
 }

@@ -62,7 +62,10 @@ A fix release, almost all of it reported by people using StarTrack.
 - **Rate movies, series, seasons and episodes** - seasons were added in 1.7.0 and behave like any other item: panel, badge, Top 4 slot and type tab
 - **Written reviews** with an admin-configurable limit from 1 to 10,000 characters
 - **Letterboxd-style formatting** - **bold**, *italics*, quotes and links, from a toolbar over the review box (or Ctrl+B / Ctrl+I), with a Preview button. Reviews use the same tags as Letterboxd's own review box, so a review reads the same in both places. Only those tags ever render; everything else in a review shows as text, and links open in a new tab
-- **Spoiler reviews** - tick *Contains spoilers* and other members see "This review contains spoilers" with a **Show** button, everywhere the review appears. You always see your own, marked with a Spoilers tag
+- **Spoiler reviews** - tick *Contains spoilers* and the review sits under a blurred cover with a **Show** button in the ratings list, the reviews page and the diary (your own too; the editor always shows it). One-line previews say "This review contains spoilers" instead
+- **Write in full screen** - the expand button turns the review box into a full writing page, like Letterboxd's review dialog: poster and title, your stars, a big text area, *Watched on* and one **Save** for the rating, the review and (when ticked) a diary entry. Ctrl+Enter saves; Esc goes back with your text kept. *Log a watch* has a **Write a review** link that opens it with today's date
+- **Drafts** - an unsaved review is kept in your browser per film, so closing the panel or reloading doesn't lose it. It comes back with *Unsaved draft restored* and a **Discard** link, and is dropped once you save
+- **Likes** - a heart under each member's review, with a count. You can't like your own
 - **Canonical community badge** displayed once on each detail page; click it to open the rating panel
 - **Compact badge mode** - show only the rating while keeping the full StarTrack label and count in the tooltip
 - **Per-user breakdown** - expandable list of every user's score and review on the detail panel
@@ -538,6 +541,7 @@ All endpoints are under `/Plugins/StarTrack/`. Every endpoint requires Jellyfin 
 |---|---|---|
 | `GET` | `/Ratings/{itemId}` | Average + every user's rating and review |
 | `POST` | `/Ratings/{itemId}` | Submit / update your rating `{"stars":4,"review":"...","containsSpoilers":false}` |
+| `POST` / `DELETE` | `/Ratings/{itemId}/Likes/{authorId}` | Like / unlike a member's review; returns `{"likeCount":1,"likedByMe":true}` |
 | `DELETE` | `/Ratings/{itemId}` | Remove your rating |
 | `GET` | `/MyRatings?limit=N` | All your rated items, newest first |
 | `GET` | `/Recent?limit=N` | Recent ratings across all users |

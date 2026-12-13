@@ -776,5 +776,17 @@
   "review.your_review": "你的影评",
   "review.expand": "全屏写作",
   "review.collapse": "退出全屏",
-  "review.done": "完成"
+  "review.save": "保存",
+  "review.watched_on": "观看日期",
+  "review.need_rating": "请选择评分，或勾选“观看日期”。",
+  "review.saving": "正在保存…",
+  "review.saved": "已保存",
+  "review.save_failed": "保存失败，请重试。",
+  "review.write_review": "写影评",
+  "review.draft_restored": "已恢复未保存的草稿。",
+  "review.draft_discard": "丢弃",
+  "review.like": "赞",
+  "review.liked": "已赞",
+  "review.like_count_one": "1 个赞",
+  "review.like_count": "{n} 个赞"
 }

@@ -110,7 +110,7 @@ assert.equal(source.includes("className = 'ir-detail-st'"), false,
 assert.match(source,
     /_syncNativeDetailRating\(scope, hasRatings && _STARTRACK_CONFIG\.replaceMediaDetailsRating\)/,
     'the canonical badge owner must apply the replacement setting');
-const refreshCall = source.indexOf('if (id) _refreshNativeDetailRating();');
+const refreshCall = source.search(/if \(id\) \{?\s*_refreshNativeDetailRating\(\);/);
 const unchangedRouteReturn = source.indexOf('if (idStr === _lastId && hash === _lastHash) return;');
 assert.ok(refreshCall !== -1 && refreshCall < unchangedRouteReturn,
     'the native-rating refresh must run before the unchanged-route fast path');

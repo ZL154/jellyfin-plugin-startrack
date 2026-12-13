@@ -776,5 +776,17 @@
   "review.your_review": "あなたのレビュー",
   "review.expand": "全画面で書く",
   "review.collapse": "全画面を終了",
-  "review.done": "完了"
+  "review.save": "保存",
+  "review.watched_on": "視聴日",
+  "review.need_rating": "評価を選ぶか、「視聴日」にチェックしてください。",
+  "review.saving": "保存中…",
+  "review.saved": "保存しました",
+  "review.save_failed": "保存できませんでした。もう一度お試しください。",
+  "review.write_review": "レビューを書く",
+  "review.draft_restored": "未保存の下書きを復元しました。",
+  "review.draft_discard": "破棄",
+  "review.like": "いいね",
+  "review.liked": "いいね済み",
+  "review.like_count_one": "いいね 1 件",
+  "review.like_count": "いいね {n} 件"
 }

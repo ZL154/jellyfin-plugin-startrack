@@ -776,5 +776,17 @@
   "review.your_review": "Votre critique",
   "review.expand": "Écrire en plein écran",
   "review.collapse": "Quitter le plein écran",
-  "review.done": "Terminé"
+  "review.save": "Enregistrer",
+  "review.watched_on": "Vu le",
+  "review.need_rating": "Choisissez une note ou cochez « Vu le ».",
+  "review.saving": "Enregistrement…",
+  "review.saved": "Enregistré",
+  "review.save_failed": "Échec de l'enregistrement. Réessayez.",
+  "review.write_review": "Écrire une critique",
+  "review.draft_restored": "Brouillon non enregistré restauré.",
+  "review.draft_discard": "Abandonner",
+  "review.like": "J'aime",
+  "review.liked": "Aimé",
+  "review.like_count_one": "1 j’aime",
+  "review.like_count": "{n} j’aime"
 }

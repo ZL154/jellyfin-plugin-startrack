@@ -776,5 +776,17 @@
   "review.your_review": "Your review",
   "review.expand": "Write in full screen",
   "review.collapse": "Exit full screen",
-  "review.done": "Done"
+  "review.save": "Save",
+  "review.watched_on": "Watched on",
+  "review.need_rating": "Pick a rating, or tick Watched on.",
+  "review.saving": "Saving…",
+  "review.saved": "Saved",
+  "review.save_failed": "Couldn't save. Try again.",
+  "review.write_review": "Write a review",
+  "review.draft_restored": "Unsaved draft restored.",
+  "review.draft_discard": "Discard",
+  "review.like": "Like",
+  "review.liked": "Liked",
+  "review.like_count_one": "1 like",
+  "review.like_count": "{n} likes"
 }

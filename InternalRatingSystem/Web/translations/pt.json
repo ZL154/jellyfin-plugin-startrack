@@ -776,5 +776,17 @@
   "review.your_review": "Sua crítica",
   "review.expand": "Escrever em tela cheia",
   "review.collapse": "Sair da tela cheia",
-  "review.done": "Concluído"
+  "review.save": "Salvar",
+  "review.watched_on": "Assistido em",
+  "review.need_rating": "Escolha uma nota ou marque «Assistido em».",
+  "review.saving": "Salvando…",
+  "review.saved": "Salvo",
+  "review.save_failed": "Não foi possível salvar. Tente novamente.",
+  "review.write_review": "Escrever uma crítica",
+  "review.draft_restored": "Rascunho não salvo restaurado.",
+  "review.draft_discard": "Descartar",
+  "review.like": "Curtir",
+  "review.liked": "Curtido",
+  "review.like_count_one": "1 curtida",
+  "review.like_count": "{n} curtidas"
 }

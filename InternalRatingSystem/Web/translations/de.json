@@ -776,5 +776,17 @@
   "review.your_review": "Deine Kritik",
   "review.expand": "Im Vollbild schreiben",
   "review.collapse": "Vollbild beenden",
-  "review.done": "Fertig"
+  "review.save": "Speichern",
+  "review.watched_on": "Gesehen am",
+  "review.need_rating": "Wähle eine Bewertung oder hake „Gesehen am“ an.",
+  "review.saving": "Wird gespeichert…",
+  "review.saved": "Gespeichert",
+  "review.save_failed": "Speichern fehlgeschlagen. Bitte erneut versuchen.",
+  "review.write_review": "Kritik schreiben",
+  "review.draft_restored": "Ungespeicherter Entwurf wiederhergestellt.",
+  "review.draft_discard": "Verwerfen",
+  "review.like": "Gefällt mir",
+  "review.liked": "Gefällt dir",
+  "review.like_count_one": "1 Like",
+  "review.like_count": "{n} Likes"
 }

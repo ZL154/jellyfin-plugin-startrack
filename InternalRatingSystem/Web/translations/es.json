@@ -776,5 +776,17 @@
   "review.your_review": "Tu reseña",
   "review.expand": "Escribir a pantalla completa",
   "review.collapse": "Salir de pantalla completa",
-  "review.done": "Listo"
+  "review.save": "Guardar",
+  "review.watched_on": "Visto el",
+  "review.need_rating": "Elige una puntuación o marca «Visto el».",
+  "review.saving": "Guardando…",
+  "review.saved": "Guardado",
+  "review.save_failed": "No se pudo guardar. Inténtalo de nuevo.",
+  "review.write_review": "Escribir una reseña",
+  "review.draft_restored": "Borrador sin guardar recuperado.",
+  "review.draft_discard": "Descartar",
+  "review.like": "Me gusta",
+  "review.liked": "Te gusta",
+  "review.like_count_one": "1 me gusta",
+  "review.like_count": "{n} me gusta"
 }

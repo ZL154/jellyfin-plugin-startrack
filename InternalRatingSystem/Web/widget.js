@@ -602,6 +602,50 @@
     // Let the review box grow with what is typed (CSS caps it), so a long
     // review is not read through a two-line slot. Skipped while the panel is
     // hidden: a hidden textarea measures 0.
+    // Review drafts: kept per member and film in this browser, so a long
+    // review survives closing the panel, changing page or a reload. Dropped
+    // once saved, discarded, or after 30 days.
+    var _DRAFT_TTL = 30 * 24 * 3600 * 1000;
+    function _draftKey(id) {
+        var u = getUserId();
+        return (u && id) ? 'startrack.draft.' + String(u).replace(/-/g, '').toLowerCase() + '.' + id : null;
+    }
+    function _draftGet(id) {
+        var k = _draftKey(id); if (!k) return null;
+        try {
+            var d = JSON.parse(localStorage.getItem(k) || 'null');
+            if (!d || typeof d.text !== 'string' || Date.now() - (d.t || 0) > _DRAFT_TTL) {
+                if (d) localStorage.removeItem(k);
+                return null;
+            }
+            return d;
+        } catch (e) { return null; }
+    }
+    function _draftPut(id, text, spoilers) {
+        var k = _draftKey(id); if (!k) return;
+        try { localStorage.setItem(k, JSON.stringify({ text: text, spoilers: !!spoilers, t: Date.now() })); } catch (e) {}
+    }
+    function _draftClear(id) {
+        var k = _draftKey(id); if (!k) return;
+        try { localStorage.removeItem(k); } catch (e) {}
+    }
+
+    function apiReviewLike(itemId, authorId, like) {
+        return apiFetch(_ST_BASE + '/Plugins/StarTrack/Ratings/' + itemId + '/Likes/' + encodeURIComponent(authorId), { method: like ? 'POST' : 'DELETE' })
+            .then(function (r) { return r ? r.json() : null; })
+            .catch(function () { return null; });
+    }
+
+    function _likeLabel(n) {
+        if (!n) return '';
+        return n === 1 ? tr('review.like_count_one', null, '1 like') : tr('review.like_count', { n: n }, '{n} likes');
+    }
+
+    function _todayStr() {
+        var d = new Date();
+        return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
     function _revFit(ta) {
         if (!ta || !ta.offsetParent) return;
         if (ta.closest && ta.closest('.ir-rev-full')) { ta.style.height = ''; return; }
@@ -928,7 +972,7 @@
             // Full-screen writing. In the panel the sheet is just a block and
             // its header stays hidden; expanded, the wrap is the backdrop and
             // the sheet a centred writing page, like Letterboxd's dialog.
-            '.ir-rev-head,.ir-rev-done{display:none!important}',
+            '.ir-rev-head,.ir-rev-act{display:none!important}',
             '.ir-rev-tool-full .ir-ic-close{display:none}.ir-rev-full .ir-rev-tool-full .ir-ic-open{display:none}.ir-rev-full .ir-rev-tool-full .ir-ic-close{display:inline}',
             '.ir-panel.ir-panel-writing{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;overflow:visible!important}',
             'html.ir-writing-lock,html.ir-writing-lock body{overflow:hidden!important}',
@@ -942,16 +986,45 @@
             '.ir-rev-head-text{display:flex!important;flex-direction:column!important;gap:4px!important;min-width:0!important}',
             '.ir-rev-kicker{font-size:.72em!important;font-weight:700!important;letter-spacing:.09em!important;text-transform:uppercase!important;color:rgba(255,255,255,.5)!important}',
             '.ir-rev-title{font-size:1.5em!important;font-weight:700!important;line-height:1.2!important;color:#fff!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}',
-            '.ir-rev-stars{color:#f4c430!important;font-size:1em!important;letter-spacing:.06em!important;min-height:1em!important}',
+            '.ir-rev-si{margin:2px 0 0!important;font-size:.82em!important}',
+            '.ir-rev-close{margin-left:auto!important;align-self:flex-start!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;width:38px!important;height:38px!important;border-radius:50%!important;background:none!important;border:none!important;color:rgba(255,255,255,.6)!important;cursor:pointer!important;transition:background .15s,color .15s!important;flex-shrink:0!important}',
+            '.ir-rev-close svg{width:18px!important;height:18px!important}',
+            '.ir-rev-close:hover{background:rgba(255,255,255,.08)!important;color:#fff!important}',
+            '.ir-rev-close:focus-visible{outline:2px solid #f4c430!important;outline-offset:2px!important}',
             '.ir-rev-full .ir-rev-field{flex:1 1 auto!important;display:flex!important;flex-direction:column!important;min-height:0!important}',
             '.ir-rev-full .ir-rev-tools{padding:6px 8px!important}',
             '.ir-rev-full .ir-rev,.ir-rev-full .ir-rev-preview{flex:1 1 auto!important;height:auto!important;min-height:0!important;max-height:none!important;font-size:1.08em!important;line-height:1.75!important;padding:18px 22px!important}',
             '.ir-rev-full .ir-rev-preview{max-width:none!important}',
             '.ir-rev-full .ir-rev-foot{margin-top:14px!important;gap:16px!important}',
             '.ir-rev-full .ir-rev-hint{margin-left:auto!important}',
-            '.ir-rev-full .ir-rev-done{display:inline-flex!important;align-items:center!important;background:#f4c430!important;color:#141414!important;border:none!important;border-radius:8px!important;padding:9px 22px!important;font-size:.95em!important;font-weight:700!important;cursor:pointer!important;transition:background .15s!important}',
-            '.ir-rev-full .ir-rev-done:hover{background:#ffd84d!important}',
-            '.ir-rev-done:focus-visible{outline:2px solid #fff!important;outline-offset:2px!important}',
+            '.ir-rev-full .ir-rev-act{display:flex!important;align-items:center!important;flex-wrap:wrap!important;gap:10px 14px!important;margin-top:14px!important;padding-top:14px!important;border-top:1px solid rgba(255,255,255,.08)!important}',
+            '.ir-rev-watched{display:inline-flex!important;align-items:center!important;gap:7px!important;font-size:.88em!important;color:rgba(255,255,255,.8)!important;cursor:pointer!important;user-select:none!important}',
+            '.ir-rev-watched input{margin:0!important;width:15px!important;height:15px!important;accent-color:#f4c430;cursor:pointer!important}',
+            '.ir-rev-date{background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.16)!important;border-radius:6px!important;color:#fff!important;font-size:.86em!important;padding:6px 8px!important;outline:none!important;color-scheme:dark!important}',
+            '.ir-rev-date:focus{border-color:rgba(244,196,48,.6)!important}',
+            '.ir-rev-msg{flex:1 1 auto!important;font-size:.82em!important;color:rgba(255,255,255,.6)!important;text-align:right!important;min-width:0!important}',
+            '.ir-rev-msg-warn{color:#ffc36b!important}.ir-rev-msg-err{color:#ff8080!important}',
+            '.ir-rev-save{display:inline-flex!important;align-items:center!important;background:#f4c430!important;color:#141414!important;border:none!important;border-radius:8px!important;padding:9px 26px!important;font-size:.95em!important;font-weight:700!important;cursor:pointer!important;transition:background .15s!important;margin-left:auto!important}',
+            '.ir-rev-save:hover{background:#ffd84d!important}',
+            '.ir-rev-save:disabled{opacity:.55!important;cursor:default!important}',
+            '.ir-rev-save:focus-visible{outline:2px solid #fff!important;outline-offset:2px!important}',
+            // "Unsaved draft restored" under the review box
+            '.ir-rev-draft{display:flex!important;align-items:center!important;gap:8px!important;margin-top:7px!important;padding:0 2px!important;font-size:.78em!important;color:rgba(255,255,255,.6)!important}',
+            '.ir-rev-draft[hidden]{display:none!important}',
+            '.ir-rev-draft-x{background:none!important;border:none!important;padding:2px 0!important;color:#f4c430!important;font-size:1em!important;font-weight:600!important;cursor:pointer!important;text-decoration:underline!important;text-underline-offset:2px!important;text-decoration-color:rgba(244,196,48,.45)!important}',
+            '.ir-log-write{background:none!important;border:none!important;color:rgba(244,196,48,.9)!important;font-size:.78em!important;font-weight:600!important;cursor:pointer!important;padding:4px 2px!important;text-decoration:underline!important;text-underline-offset:2px!important;text-decoration-color:rgba(244,196,48,.4)!important}',
+            '.ir-log-write:hover{color:#ffd84d!important}',
+            // Likes on reviews
+            '.ir-li-foot{display:flex!important;align-items:center!important;gap:10px!important;margin-top:8px!important;font-size:.8em!important;color:rgba(255,255,255,.45)!important}',
+            '.ir-like{display:inline-flex!important;align-items:center!important;gap:5px!important;background:none!important;border:none!important;padding:3px 0!important;color:rgba(255,255,255,.55)!important;font-size:1em!important;font-weight:600!important;cursor:pointer!important;transition:color .15s!important}',
+            '.ir-like:hover{color:#fff!important}',
+            '.ir-like.ir-on{color:#ff6b81!important}',
+            '.ir-like:disabled{cursor:default!important}',
+            '.ir-like:focus-visible{outline:2px solid #f4c430!important;outline-offset:2px!important;border-radius:3px!important}',
+            '.ir-like-heart{font-size:1.15em!important;line-height:1!important}',
+            '.ir-like-own{color:#ff6b81!important}',
+            '@media (pointer:coarse){.ir-like{padding:10px 4px!important}.ir-rev-close{width:44px!important;height:44px!important}}',
+            '@media (max-width:600px){.ir-rev-full .ir-rev-act{gap:10px!important}.ir-rev-msg{flex-basis:100%!important;order:3!important;text-align:left!important}}',
             // Phones: the sheet is the whole screen.
             '@media (max-width:600px){.ir-rev-wrap.ir-rev-full{padding:0!important}.ir-rev-full .ir-rev-sheet{max-height:none!important;border-radius:0!important;border:none!important;padding:16px 14px 14px!important}.ir-rev-full .ir-rev,.ir-rev-full .ir-rev-preview{padding:14px 14px!important;font-size:1.05em!important}.ir-rev-title{font-size:1.2em!important}.ir-rev-poster{width:44px!important;height:66px!important}}',
             // TV: bigger type for reading across a room.
@@ -1947,7 +2020,10 @@
 
     function setStarDisplay(val) {
         if (!_el) return;
-        _el.querySelectorAll('.ir-sw').forEach(function (sw, i) {
+        // By data-i, not position: the panel and the full-screen writer each
+        // have a row of five, and both show the same rating.
+        _el.querySelectorAll('.ir-sw').forEach(function (sw) {
+            var i = (parseInt(sw.getAttribute('data-i'), 10) || 1) - 1;
             sw.classList.remove('ir-full', 'ir-half');
             if (val >= i + 1)     sw.classList.add('ir-full');
             else if (val >= i + 0.5) sw.classList.add('ir-half');
@@ -2422,8 +2498,9 @@
                             '<div class="ir-rev-head-text">' +
                                 '<span class="ir-rev-kicker">' + esc(tr('review.your_review', null, 'Your review')) + '</span>' +
                                 '<span class="ir-rev-title"></span>' +
-                                '<span class="ir-rev-stars"></span>' +
+                                '<div class="ir-si ir-rev-si">' + buildStarInputHtml() + '</div>' +
                             '</div>' +
+                            '<button type="button" class="ir-rev-close" title="' + esc(tr('review.collapse', null, 'Exit full screen')) + '" aria-label="' + esc(tr('review.collapse', null, 'Exit full screen')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
                         '</div>' +
                         // Letterboxd's formatting: the same tags its review box
                         // takes, so a review reads the same in both places.
@@ -2442,10 +2519,21 @@
                         '<div class="ir-rev-preview" style="display:none" data-empty="' + esc(tr('review.preview_empty', null, 'Nothing to preview yet.')) + '"></div>' +
                         '<textarea class="ir-rev" placeholder="' + esc(tr('ui.panel.review_placeholder', null, 'Add a review (optional)\u2026')) + '" maxlength="' + (_STARTRACK_CONFIG.maxReviewLength || 10000) + '" rows="4"></textarea>' +
                         '</div>' +
+                        '<div class="ir-rev-draft" hidden>' +
+                            '<span>' + esc(tr('review.draft_restored', null, 'Unsaved draft restored.')) + '</span>' +
+                            '<button type="button" class="ir-rev-draft-x">' + esc(tr('review.draft_discard', null, 'Discard')) + '</button>' +
+                        '</div>' +
                         '<div class="ir-rev-foot">' +
                             '<label class="ir-rev-spoil"><input type="checkbox" class="ir-rev-spoil-cb" /><span>' + esc(tr('review.contains_spoilers', null, 'Contains spoilers')) + '</span></label>' +
                             '<span class="ir-rev-hint">0 / ' + (_STARTRACK_CONFIG.maxReviewLength || 10000) + '</span>' +
-                            '<button type="button" class="ir-rev-done">' + esc(tr('review.done', null, 'Done')) + '</button>' +
+                        '</div>' +
+                        // Full screen only: Letterboxd's "Watched on" and one Save
+                        // for the rating, the review and (when ticked) the diary.
+                        '<div class="ir-rev-act">' +
+                            '<label class="ir-rev-watched"><input type="checkbox" class="ir-rev-watched-cb" /><span>' + esc(tr('review.watched_on', null, 'Watched on')) + '</span></label>' +
+                            '<input type="date" class="ir-rev-date" />' +
+                            '<span class="ir-rev-msg" aria-live="polite"></span>' +
+                            '<button type="button" class="ir-rev-save">' + esc(tr('review.save', null, 'Save')) + '</button>' +
                         '</div>' +
                         '</div>' +
                     '</div>' +
@@ -2471,6 +2559,7 @@
                         '<div class="ir-log-hint" data-tr="Rewatches are detected automatically.">Rewatches are detected automatically.</div>' +
                         '<div class="ir-log-row">' +
                             '<button class="ir-log-go" data-tr="Add to diary">Add to diary</button>' +
+                            '<button type="button" class="ir-log-write">' + esc(tr('review.write_review', null, 'Write a review')) + '</button>' +
                             '<span class="ir-log-status"></span>' +
                         '</div>' +
                     '</div>' +
@@ -7266,6 +7355,23 @@
         if (rev) rev.value = (myRat && myRat.review) ? myRat.review : '';
         var spoilCb = el.querySelector('.ir-rev-spoil-cb');
         if (spoilCb) spoilCb.checked = !!(myRat && myRat.containsSpoilers);
+        // Bring back an unsaved draft for this film, if there is one.
+        var draftEl = el.querySelector('.ir-rev-draft');
+        if (rev) {
+            rev._stSaved = rev.value;
+            rev._stSavedSp = !!(spoilCb && spoilCb.checked);
+            var dr = _draftGet(_curId);
+            if (dr && (dr.text !== rev._stSaved || !!dr.spoilers !== rev._stSavedSp)) {
+                rev.value = dr.text;
+                if (spoilCb) spoilCb.checked = !!dr.spoilers;
+                if (draftEl) draftEl.hidden = false;
+            } else {
+                if (dr) _draftClear(_curId);
+                if (draftEl) draftEl.hidden = true;
+            }
+            var hintEl = el.querySelector('.ir-rev-hint');
+            if (hintEl) hintEl.textContent = rev.value.length + ' / ' + (_STARTRACK_CONFIG.maxReviewLength || 10000);
+        }
         if (typeof _revShowEditor === 'function') _revShowEditor();
 
         var listEl = el.querySelector('.ir-list');
@@ -7279,6 +7385,7 @@
                         '<span class="ir-lv">' + timeAgo(r.ratedAt) + '</span>' +
                     '</div>' +
                     (hasRev ? reviewBlock('div', 'ir-li-review', r.review, r.containsSpoilers, _isMe(r.userId), true) : '') +
+                    (hasRev ? _likeRowHtml(r) : '') +
                 '</div>';
               }).join('')
             : '<p class="ir-empty">No ratings yet \u2013 be the first!</p>';
@@ -7286,6 +7393,20 @@
         _clampReviews(listEl);
 
         upsertPageBadge(data);
+    }
+
+    // A heart under each review, as on Letterboxd. Your own review shows its
+    // count only; you cannot like it.
+    function _likeRowHtml(r) {
+        var n = r.likeCount || 0, mine = _isMe(r.userId), on = !!r.likedByMe;
+        var count = '<span class="ir-like-n">' + esc(_likeLabel(n)) + '</span>';
+        if (mine) return n ? '<div class="ir-li-foot"><span class="ir-like-own">\u2665</span>' + count + '</div>' : '';
+        return '<div class="ir-li-foot">' +
+            '<button type="button" class="ir-like' + (on ? ' ir-on' : '') + '" data-author="' + esc(r.userId) + '" data-n="' + n + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+                '<span class="ir-like-heart" aria-hidden="true">' + (on ? '\u2665' : '\u2661') + '</span>' +
+                '<span class="ir-like-t">' + esc(on ? tr('review.liked', null, 'Liked') : tr('review.like', null, 'Like')) + '</span>' +
+            '</button>' + count +
+        '</div>';
     }
 
     // Long reviews show their first lines with a Read more, as on Letterboxd.
@@ -7372,7 +7493,7 @@
     // markup can change without silently breaking remote navigation again.
 
     function _stPanelFocusables(panel) {
-        var sel = '.ir-sw, button, textarea, select, a[href], [tabindex]';
+        var sel = '.ir-sw, button, textarea, select, input:not([type=hidden]), a[href], [tabindex]';
         return Array.prototype.filter.call(panel.querySelectorAll(sel), function (n) {
             if (n.disabled) return false;
             if (n.getAttribute('tabindex') === '-1') return false;
@@ -7539,6 +7660,7 @@
                 .then(function (e) {
                     if (!e) { if (logStatus) { logStatus.style.color = '#ff8080'; logStatus.textContent = '\u2717 ' + tr('log.failed', null, 'Could not add.'); } return; }
                     if (logStatus) { logStatus.style.color = '#52b54b'; logStatus.textContent = '\u2713 ' + tr('log.added', null, 'Added to your diary'); }
+                    if (revTxt) _draftDone(_curId);
                 })
                 .catch(function () { if (logStatus) { logStatus.style.color = '#ff8080'; logStatus.textContent = '\u2717 ' + tr('log.failed', null, 'Could not add.'); } })
                 .finally(function () { logGo.disabled = false; });
@@ -7605,7 +7727,7 @@
         });
 
         if (rev) {
-            rev.addEventListener('input', function () { if (revHint) revHint.textContent = rev.value.length + ' / ' + (_STARTRACK_CONFIG.maxReviewLength || 10000); _revFit(rev); });
+            rev.addEventListener('input', function () { if (revHint) revHint.textContent = rev.value.length + ' / ' + (_STARTRACK_CONFIG.maxReviewLength || 10000); _revFit(rev); _draftSchedule(); });
             rev.addEventListener('click', function (e) { e.stopPropagation(); });
 
             // Ctrl/Cmd+B and +I, as in Letterboxd's own box.
@@ -7655,12 +7777,20 @@
         // sheet, so nothing is copied and nothing can get out of step.
         var revWrap = el.querySelector('.ir-rev-wrap');
         var revFullBtn = el.querySelector('.ir-rev-tool-full');
-        var revDone = el.querySelector('.ir-rev-done');
+        var revClose = el.querySelector('.ir-rev-close');
+        var revSave = el.querySelector('.ir-rev-save');
+        var revWatched = el.querySelector('.ir-rev-watched-cb');
+        var revDate = el.querySelector('.ir-rev-date');
+        var revMsg = el.querySelector('.ir-rev-msg');
+        function _revSay(text, kind) {
+            if (!revMsg) return;
+            revMsg.textContent = text || '';
+            revMsg.className = 'ir-rev-msg' + (kind ? ' ir-rev-msg-' + kind : '');
+        }
         var panelEl = el.querySelector('.ir-panel');
         function _revFillHead() {
             var id = _curId;
-            var stEl = el.querySelector('.ir-rev-stars');
-            if (stEl) stEl.textContent = _pendingStars ? starsText(_pendingStars) : '';
+            setStarDisplay(_pendingStars);
             if (!id) return;
             getItemsMeta([id]).then(function (meta) {
                 var m = meta[id]; if (!m || id !== _curId) return;
@@ -7673,8 +7803,13 @@
                 }
             });
         }
-        function _revSetFull(on) {
+        function _revSetFull(on, opts) {
             if (!revWrap) return;
+            if (on) {
+                _revSay('');
+                if (revWatched) revWatched.checked = !!(opts && opts.watched);
+                if (revDate) revDate.value = (opts && opts.date) || revDate.value || _todayStr();
+            }
             revWrap.classList.toggle('ir-rev-full', on);
             if (panelEl) panelEl.classList.toggle('ir-panel-writing', on);
             try { document.documentElement.classList.toggle('ir-writing-lock', on); } catch (e) {}
@@ -7696,7 +7831,61 @@
             }
         }
         _revExitFull = function () { if (revWrap && revWrap.classList.contains('ir-rev-full')) _revSetFull(false); };
-        if (revDone) revDone.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); _revSetFull(false); });
+        if (revClose) revClose.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); _revSetFull(false); });
+
+        // One Save, as in Letterboxd's dialog: the rating and review, and a
+        // diary entry when "Watched on" is ticked.
+        function _revSave() {
+            var id = _curId;
+            if (!id || !rev || !revSave || revSave.disabled) return;
+            var stars = _pendingStars || 0;
+            var txt = rev.value.trim();
+            var sp = !!(revSpoilCb && revSpoilCb.checked);
+            var logIt = !!(revWatched && revWatched.checked);
+            if (!stars && !logIt) { _revSay(tr('review.need_rating', null, 'Pick a rating, or tick Watched on.'), 'warn'); return; }
+            revSave.disabled = true;
+            _revSay(tr('review.saving', null, 'Saving\u2026'));
+            var jobs = [];
+            if (stars) jobs.push(apiPost(id, stars, txt || null, sp));
+            if (logIt) {
+                var when = null;
+                if (revDate && revDate.value) {
+                    var dp = revDate.value.split('-');
+                    when = new Date(+dp[0], +dp[1] - 1, +dp[2], 12, 0, 0).toISOString();   // local midday, as Log a watch does
+                }
+                jobs.push(apiDiaryAdd(id, when, stars || null, txt || null, null, sp).then(function (r) { return !!r; }, function () { return false; }));
+            }
+            Promise.all(jobs).then(function (res) {
+                revSave.disabled = false;
+                if (!res.every(Boolean)) { _revSay(tr('review.save_failed', null, "Couldn't save. Try again."), 'err'); return; }
+                _draftDone(id);
+                _revSay('');
+                _revSetFull(false);
+                if (flash) {
+                    flash.textContent = '\u2713 ' + tr('review.saved', null, 'Saved');
+                    flash.style.color = '#52b54b';
+                    flash.classList.add('ir-show');
+                    setTimeout(function () { flash.classList.remove('ir-show'); }, 1800);
+                }
+                apiGet(id).then(function (d) { if (d && id === _curId) render(d); });
+            }, function () {
+                revSave.disabled = false;
+                _revSay(tr('review.save_failed', null, "Couldn't save. Try again."), 'err');
+            });
+        }
+        if (revSave) revSave.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); _revSave(); });
+        if (revWatched) revWatched.addEventListener('click', function (e) { e.stopPropagation(); });
+        if (revDate) {
+            revDate.addEventListener('click', function (e) { e.stopPropagation(); });
+            revDate.addEventListener('change', function () { if (revWatched) revWatched.checked = true; });
+        }
+        var logWrite = el.querySelector('.ir-log-write');
+        if (logWrite) logWrite.addEventListener('click', function (e) {
+            e.preventDefault(); e.stopPropagation();
+            var ld = el.querySelector('.ir-log-date');
+            _revShowEditor();
+            _revSetFull(true, { watched: true, date: (ld && ld.value) || _todayStr() });
+        });
         if (revWrap) {
             // A click on the dimmed backdrop (the wrap itself) leaves full
             // screen with the text kept.
@@ -7710,12 +7899,78 @@
                 if (k === 'Escape' || k === 'GoBack' || k === 'XF86Back' || (k === 'Backspace' && !inText)) {
                     e.preventDefault(); e.stopPropagation(); _revSetFull(false); return;
                 }
-                if (k === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); _revSetFull(false); }
+                if (k === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); _revSave(); }
             });
         }
 
         var revSpoilLbl = el.querySelector('.ir-rev-spoil');
         if (revSpoilLbl) revSpoilLbl.addEventListener('click', function (e) { e.stopPropagation(); });
+
+        // ---- drafts ----
+        var revSpoilCb = el.querySelector('.ir-rev-spoil-cb');
+        var revDraftEl = el.querySelector('.ir-rev-draft');
+        var _draftT = null;
+        function _draftSchedule() {
+            var id = _curId;   // the film being typed about, even if the page changes before the timer
+            if (_draftT) clearTimeout(_draftT);
+            _draftT = setTimeout(function () {
+                _draftT = null;
+                if (!id || !rev || id !== _curId) return;
+                var sp = !!(revSpoilCb && revSpoilCb.checked);
+                if (rev.value === (rev._stSaved || '') && sp === !!rev._stSavedSp) {
+                    _draftClear(id);
+                    if (revDraftEl) revDraftEl.hidden = true;
+                } else {
+                    _draftPut(id, rev.value, sp);
+                }
+            }, 400);
+        }
+        if (revSpoilCb) revSpoilCb.addEventListener('change', _draftSchedule);
+        var revDraftX = el.querySelector('.ir-rev-draft-x');
+        if (revDraftX) revDraftX.addEventListener('click', function (e) {
+            e.preventDefault(); e.stopPropagation();
+            if (!rev) return;
+            if (_draftT) { clearTimeout(_draftT); _draftT = null; }
+            _draftClear(_curId);
+            rev.value = rev._stSaved || '';
+            if (revSpoilCb) revSpoilCb.checked = !!rev._stSavedSp;
+            if (revHint) revHint.textContent = rev.value.length + ' / ' + (_STARTRACK_CONFIG.maxReviewLength || 10000);
+            if (revDraftEl) revDraftEl.hidden = true;
+            _revShowEditor();
+        });
+        // After a save the draft has done its job.
+        function _draftDone(id) {
+            if (_draftT) { clearTimeout(_draftT); _draftT = null; }
+            _draftClear(id);
+            if (revDraftEl) revDraftEl.hidden = true;
+        }
+
+        // ---- likes on reviews in the list ----
+        if (listEl) listEl.addEventListener('click', function (e) {
+            var btn = e.target && e.target.closest ? e.target.closest('.ir-like') : null;
+            if (!btn || !listEl.contains(btn)) return;
+            e.preventDefault(); e.stopPropagation();
+            var id = _curId, author = btn.getAttribute('data-author');
+            if (!id || !author || btn.disabled) return;
+            var on = !btn.classList.contains('ir-on');
+            var nEl = btn.parentNode.querySelector('.ir-like-n');
+            var paint = function (liked, n) {
+                btn.classList.toggle('ir-on', liked);
+                btn.setAttribute('aria-pressed', liked ? 'true' : 'false');
+                btn.querySelector('.ir-like-heart').textContent = liked ? '\u2665' : '\u2661';
+                btn.querySelector('.ir-like-t').textContent = liked ? tr('review.liked', null, 'Liked') : tr('review.like', null, 'Like');
+                if (nEl && n != null) nEl.textContent = _likeLabel(n);
+            };
+            var before = btn.classList.contains('ir-on');
+            var beforeN = parseInt(btn.getAttribute('data-n') || '', 10);
+            paint(on, null);   // feels instant; the server's answer settles the count
+            btn.disabled = true;
+            apiReviewLike(id, author, on).then(function (res) {
+                btn.disabled = false;
+                if (res && typeof res.likeCount === 'number') { paint(!!res.likedByMe, res.likeCount); btn.setAttribute('data-n', res.likeCount); }
+                else paint(before, isNaN(beforeN) ? null : beforeN);
+            });
+        });
 
         el.querySelectorAll('.ir-sl, .ir-sr').forEach(function (zone) {
             var v = parseFloat(zone.dataset.v);
@@ -7755,6 +8010,7 @@
             var spoilEl = el.querySelector('.ir-rev-spoil-cb');
             apiPost(id, _pendingStars, rev ? rev.value.trim() || null : null, !!(spoilEl && spoilEl.checked)).then(function (ok) {
                 submit.disabled = false;
+                if (ok) _draftDone(id);
                 flash.textContent = ok ? '\u2713 Saved!' : '\u2717 Failed to save';
                 flash.style.color = ok ? '#52b54b' : '#ff6060';
                 flash.classList.add('ir-show');
@@ -7792,6 +8048,7 @@
                 if (!ok) return;
                 _pendingStars = 0; setStarDisplay(0);
                 if (rev) rev.value = '';
+                _draftDone(id);
                 apiGet(id).then(function (d) { if (d) render(d); });
             });
         });

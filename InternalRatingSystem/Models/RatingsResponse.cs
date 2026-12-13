@@ -41,6 +41,24 @@ namespace Jellyfin.Plugin.InternalRating.Models
 
         [JsonPropertyName("ratedAt")]
         public DateTime RatedAt { get; set; }
+
+        /// <summary>How many members liked this review (0 when there is no review).</summary>
+        [JsonPropertyName("likeCount")]
+        public int LikeCount { get; set; }
+
+        /// <summary>The member asking has liked this review.</summary>
+        [JsonPropertyName("likedByMe")]
+        public bool LikedByMe { get; set; }
+    }
+
+    /// <summary>A review's like state after a like or unlike.</summary>
+    public class ReviewLikeStateDto
+    {
+        [JsonPropertyName("likeCount")]
+        public int LikeCount { get; set; }
+
+        [JsonPropertyName("likedByMe")]
+        public bool LikedByMe { get; set; }
     }
 
     /// <summary>A single rating entry belonging to the current user (for MyRatings / recent panels).</summary>

@@ -100,7 +100,63 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
         public async Task<ActionResult<RatingsResponse>> GetRatings([FromRoute] string itemId)
         {
             var result = await _repository.GetRatingsAsync(itemId).ConfigureAwait(false);
+            await FillReviewLikesAsync(itemId, result).ConfigureAwait(false);
             return Ok(result);
+        }
+
+        /// <summary>Puts each review's like count, and whether the caller liked it, on the list.</summary>
+        private async Task FillReviewLikesAsync(string itemId, RatingsResponse result)
+        {
+            var likes = Plugin.Instance?.ReviewLikes;
+            if (likes == null || result.UserRatings.Count == 0) return;
+            var byAuthor = await likes.GetForItemAsync(itemId).ConfigureAwait(false);
+            if (byAuthor.Count == 0) return;
+            var me = await GetCurrentUserIdAsync().ConfigureAwait(false);
+            var meN = me?.ToString("N") ?? string.Empty;
+            foreach (var r in result.UserRatings)
+            {
+                if (string.IsNullOrWhiteSpace(r.Review)) continue;
+                if (!byAuthor.TryGetValue(ReviewLikesRepository.Norm(r.UserId), out var likers)) continue;
+                r.LikeCount = likers.Count;
+                r.LikedByMe = meN.Length > 0 && likers.Contains(meN, StringComparer.OrdinalIgnoreCase);
+            }
+        }
+
+        /// <summary>Likes another member's review of a film.</summary>
+        // POST /Plugins/StarTrack/Ratings/{itemId}/Likes/{authorId}
+        [HttpPost("Ratings/{itemId}/Likes/{authorId}")]
+        [ProducesResponseType(typeof(ReviewLikeStateDto), StatusCodes.Status200OK)]
+        public Task<IActionResult> LikeReview([FromRoute] string itemId, [FromRoute] string authorId)
+            => SetReviewLikeAsync(itemId, authorId, true);
+
+        /// <summary>Takes back a like on a member's review.</summary>
+        // DELETE /Plugins/StarTrack/Ratings/{itemId}/Likes/{authorId}
+        [HttpDelete("Ratings/{itemId}/Likes/{authorId}")]
+        [ProducesResponseType(typeof(ReviewLikeStateDto), StatusCodes.Status200OK)]
+        public Task<IActionResult> UnlikeReview([FromRoute] string itemId, [FromRoute] string authorId)
+            => SetReviewLikeAsync(itemId, authorId, false);
+
+        private async Task<IActionResult> SetReviewLikeAsync(string itemId, string authorId, bool like)
+        {
+            var me = await GetCurrentUserIdAsync().ConfigureAwait(false);
+            if (me == null) return Unauthorized();
+            var likes = Plugin.Instance?.ReviewLikes;
+            if (likes == null) return StatusCode(StatusCodes.Status503ServiceUnavailable);
+
+            var authorN = ReviewLikesRepository.Norm(authorId);
+            if (authorN == me.Value.ToString("N")) return BadRequest(new { error = "You can't like your own review." });
+
+            // Only a review that exists can be liked.
+            if (like)
+            {
+                var ratings = await _repository.GetRatingsAsync(itemId).ConfigureAwait(false);
+                var hasReview = ratings.UserRatings.Any(r =>
+                    ReviewLikesRepository.Norm(r.UserId) == authorN && !string.IsNullOrWhiteSpace(r.Review));
+                if (!hasReview) return NotFound(new { error = "No review to like." });
+            }
+
+            var (count, liked) = await likes.SetLikeAsync(itemId, authorId, me.Value.ToString("N"), like).ConfigureAwait(false);
+            return Ok(new ReviewLikeStateDto { LikeCount = count, LikedByMe = liked });
         }
 
         /// <summary>
@@ -240,6 +296,9 @@ namespace Jellyfin.Plugin.InternalRating.Controllers
 
             await _repository.DeleteRatingAsync(itemId, userId.Value.ToString("N"))
                 .ConfigureAwait(false);
+            // The review is gone, so are its likes.
+            if (Plugin.Instance?.ReviewLikes is { } likes)
+                await likes.RemoveReviewAsync(itemId, userId.Value.ToString("N")).ConfigureAwait(false);
 
             MirrorNativeRating(userId.Value, itemId, null);
             return Ok();

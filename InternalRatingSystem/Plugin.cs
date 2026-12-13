@@ -52,6 +52,9 @@ namespace Jellyfin.Plugin.InternalRating
         /// <summary>Follow graph: who follows whom.</summary>
         public FollowsRepository Follows { get; }
 
+        /// <summary>Likes on members' reviews.</summary>
+        public ReviewLikesRepository ReviewLikes { get; }
+
         /// <summary>Per-user, per-provider external sync settings (Trakt, Simkl, etc.).</summary>
         public ExternalSyncSettingsRepository ExternalSyncSettings { get; }
 
@@ -94,6 +97,7 @@ namespace Jellyfin.Plugin.InternalRating
             Lists                 = new ListsRepository(applicationPaths);
             Privacy               = new PrivacyRepository(applicationPaths);
             Follows               = new FollowsRepository(applicationPaths);
+            ReviewLikes           = new ReviewLikesRepository(applicationPaths);
             ExternalSyncSettings  = new ExternalSyncSettingsRepository(applicationPaths);
 
             // Every rating write, from every path, lands on any unrated diary
