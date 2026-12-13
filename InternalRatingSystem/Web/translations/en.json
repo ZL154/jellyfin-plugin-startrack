@@ -772,5 +772,9 @@
   "review.spoilers_hidden": "This review contains spoilers.",
   "review.spoilers_show": "Show",
   "review.read_more": "Read more",
-  "review.read_less": "Show less"
+  "review.read_less": "Show less",
+  "review.your_review": "Your review",
+  "review.expand": "Write in full screen",
+  "review.collapse": "Exit full screen",
+  "review.done": "Done"
 }

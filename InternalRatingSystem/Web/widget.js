@@ -552,7 +552,8 @@
     // Rows that hold a review usually navigate on click, so the Show button is
     // handled in the capture phase and the click stops there.
     var _spoilWired = false;
-    var _revShowEditor = null;   // set when the panel is wired; returns the review box from preview to editing
+    var _revShowEditor = null;
+    var _revExitFull = null;     // set when the panel is wired; leaves full-screen writing   // set when the panel is wired; returns the review box from preview to editing
     function _wireSpoilers() {
         if (_spoilWired) return;
         _spoilWired = true;
@@ -588,6 +589,7 @@
     // hidden: a hidden textarea measures 0.
     function _revFit(ta) {
         if (!ta || !ta.offsetParent) return;
+        if (ta.closest && ta.closest('.ir-rev-full')) { ta.style.height = ''; return; }
         ta.style.height = 'auto';
         ta.style.height = (ta.scrollHeight + 2) + 'px';
     }
@@ -824,7 +826,8 @@
             '.ir-rev-wrap{margin:4px 0 14px!important}',
             '.ir-rev-field{background:rgba(255,255,255,.045)!important;border:1px solid rgba(255,255,255,.13)!important;border-radius:8px!important;transition:border-color .2s cubic-bezier(.25,1,.5,1),background .2s cubic-bezier(.25,1,.5,1)!important}',
             '.ir-rev-field:focus-within{border-color:rgba(244,196,48,.55)!important;background:rgba(255,255,255,.06)!important}',
-            '.ir-rev{display:block!important;width:100%!important;background:transparent!important;border:none!important;border-radius:0!important;color:rgba(255,255,255,.92)!important;font-size:.95em!important;line-height:1.55!important;padding:10px 12px!important;resize:none!important;min-height:92px!important;max-height:220px!important;overflow-y:auto!important;outline:none!important;margin:0!important}',
+            '.ir-rev{display:block;width:100%!important;background:transparent!important;border:none!important;border-radius:0!important;color:rgba(255,255,255,.92)!important;font-size:.95em!important;line-height:1.55!important;padding:10px 12px!important;resize:none!important;min-height:92px!important;max-height:220px!important;overflow-y:auto!important;outline:none!important;margin:0!important}',
+            '.ir-rev.ir-rev-hidden{display:none!important}',
             '.ir-rev::placeholder{color:rgba(255,255,255,.34)!important}',
             '.ir-rev-tools{display:flex!important;align-items:center!important;gap:2px!important;padding:4px 6px!important;border-bottom:1px solid rgba(255,255,255,.08)!important}',
             '.ir-rev-tool{display:inline-flex!important;align-items:center!important;justify-content:center!important;background:none!important;border:none!important;border-radius:6px!important;color:rgba(255,255,255,.62)!important;font-size:.88em!important;line-height:1!important;height:30px!important;min-width:30px!important;padding:0 8px!important;cursor:pointer!important;transition:background .15s,color .15s!important}',
@@ -907,6 +910,38 @@
             '.ir-spoil-veil .ir-spoil-show:hover{background:rgba(244,196,48,.24)!important;color:#ffd84d!important}',
             '.ir-spoil-covered{font-style:normal!important;border-left:none!important;padding-left:0!important}',
             '.ir-spoil-uncovered .ir-spoil-body{display:block!important}',
+            // Full-screen writing. In the panel the sheet is just a block and
+            // its header stays hidden; expanded, the wrap is the backdrop and
+            // the sheet a centred writing page, like Letterboxd's dialog.
+            '.ir-rev-head,.ir-rev-done{display:none!important}',
+            '.ir-rev-tool-full .ir-ic-close{display:none}.ir-rev-full .ir-rev-tool-full .ir-ic-open{display:none}.ir-rev-full .ir-rev-tool-full .ir-ic-close{display:inline}',
+            '.ir-panel.ir-panel-writing{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;overflow:visible!important}',
+            'html.ir-writing-lock,html.ir-writing-lock body{overflow:hidden!important}',
+            '.ir-rev-wrap.ir-rev-full{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;z-index:30!important;margin:0!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:clamp(12px,4vh,48px) 16px!important;background:rgba(6,6,8,.78)!important;animation:irRevIn .22s cubic-bezier(.25,1,.5,1)!important;font-size:15px!important;line-height:1.4!important}',
+            '@keyframes irRevIn{from{opacity:0}to{opacity:1}}',
+            '.ir-rev-full .ir-rev-sheet{display:flex!important;flex-direction:column!important;width:100%!important;max-width:760px!important;height:100%!important;max-height:820px!important;background:#161618!important;border:1px solid rgba(255,255,255,.1)!important;border-radius:14px!important;padding:22px 24px 18px!important;box-shadow:0 30px 80px rgba(0,0,0,.6)!important;color:#fff!important;animation:irRevUp .28s cubic-bezier(.25,1,.5,1)!important}',
+            '@keyframes irRevUp{from{transform:translateY(14px);opacity:.4}to{transform:none;opacity:1}}',
+            '@media (prefers-reduced-motion:reduce){.ir-rev-wrap.ir-rev-full,.ir-rev-full .ir-rev-sheet{animation:none!important}}',
+            '.ir-rev-full .ir-rev-head{display:flex!important;align-items:center!important;gap:16px!important;margin-bottom:18px!important}',
+            '.ir-rev-poster{width:58px!important;height:87px!important;object-fit:cover!important;border-radius:5px!important;flex-shrink:0!important;box-shadow:0 0 0 1px rgba(255,255,255,.1)!important;background:rgba(255,255,255,.05)!important}',
+            '.ir-rev-head-text{display:flex!important;flex-direction:column!important;gap:4px!important;min-width:0!important}',
+            '.ir-rev-kicker{font-size:.72em!important;font-weight:700!important;letter-spacing:.09em!important;text-transform:uppercase!important;color:rgba(255,255,255,.5)!important}',
+            '.ir-rev-title{font-size:1.5em!important;font-weight:700!important;line-height:1.2!important;color:#fff!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}',
+            '.ir-rev-stars{color:#f4c430!important;font-size:1em!important;letter-spacing:.06em!important;min-height:1em!important}',
+            '.ir-rev-full .ir-rev-field{flex:1 1 auto!important;display:flex!important;flex-direction:column!important;min-height:0!important}',
+            '.ir-rev-full .ir-rev-tools{padding:6px 8px!important}',
+            '.ir-rev-full .ir-rev,.ir-rev-full .ir-rev-preview{flex:1 1 auto!important;height:auto!important;min-height:0!important;max-height:none!important;font-size:1.08em!important;line-height:1.75!important;padding:18px 22px!important}',
+            '.ir-rev-full .ir-rev-preview{max-width:none!important}',
+            '.ir-rev-full .ir-rev-foot{margin-top:14px!important;gap:16px!important}',
+            '.ir-rev-full .ir-rev-hint{margin-left:auto!important}',
+            '.ir-rev-full .ir-rev-done{display:inline-flex!important;align-items:center!important;background:#f4c430!important;color:#141414!important;border:none!important;border-radius:8px!important;padding:9px 22px!important;font-size:.95em!important;font-weight:700!important;cursor:pointer!important;transition:background .15s!important}',
+            '.ir-rev-full .ir-rev-done:hover{background:#ffd84d!important}',
+            '.ir-rev-done:focus-visible{outline:2px solid #fff!important;outline-offset:2px!important}',
+            // Phones: the sheet is the whole screen.
+            '@media (max-width:600px){.ir-rev-wrap.ir-rev-full{padding:0!important}.ir-rev-full .ir-rev-sheet{max-height:none!important;border-radius:0!important;border:none!important;padding:16px 14px 14px!important}.ir-rev-full .ir-rev,.ir-rev-full .ir-rev-preview{padding:14px 14px!important;font-size:1.05em!important}.ir-rev-title{font-size:1.2em!important}.ir-rev-poster{width:44px!important;height:66px!important}}',
+            // TV: bigger type for reading across a room.
+            'html[data-st-tv="1"] .ir-rev-wrap.ir-rev-full{font-size:22px!important}',
+            'html[data-st-tv="1"] .ir-rev-full .ir-rev-sheet{max-width:1100px!important;max-height:none!important}',
             '.ir-li-review .ir-spoil-tag,.ir-spoil-uncovered .ir-spoil-tag{display:block!important;width:-webkit-max-content!important;width:max-content!important;margin:0 0 6px!important}',
             '.ir-li-more{background:none!important;border:none!important;color:rgba(255,255,255,.55)!important;font-size:.82em!important;font-weight:600!important;padding:4px 0 0!important;cursor:pointer!important;letter-spacing:.02em!important}',
             '.ir-li-more:hover{color:#f4c430!important}',
@@ -2364,6 +2399,17 @@
                         '<span class="ir-yc"></span>' +
                     '</div>' +
                     '<div class="ir-rev-wrap">' +
+                        // The sheet is what goes full screen when the writer
+                        // expands it; the wrap then becomes the dimmed backdrop.
+                        '<div class="ir-rev-sheet" role="group">' +
+                        '<div class="ir-rev-head">' +
+                            '<img class="ir-rev-poster" alt="" style="display:none" />' +
+                            '<div class="ir-rev-head-text">' +
+                                '<span class="ir-rev-kicker">' + esc(tr('review.your_review', null, 'Your review')) + '</span>' +
+                                '<span class="ir-rev-title"></span>' +
+                                '<span class="ir-rev-stars"></span>' +
+                            '</div>' +
+                        '</div>' +
                         // Letterboxd's formatting: the same tags its review box
                         // takes, so a review reads the same in both places.
                         '<div class="ir-rev-field">' +
@@ -2376,6 +2422,7 @@
                             '</button>' +
                             '<span class="ir-rev-tools-gap"></span>' +
                             '<button type="button" class="ir-rev-tool ir-rev-tool-pv" data-rt="preview" aria-pressed="false">' + esc(tr('review.preview', null, 'Preview')) + '</button>' +
+                            '<button type="button" class="ir-rev-tool ir-rev-tool-full" data-rt="full" aria-pressed="false" title="' + esc(tr('review.expand', null, 'Write in full screen')) + '" aria-label="' + esc(tr('review.expand', null, 'Write in full screen')) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ir-ic-open" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/><path class="ir-ic-close" d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></button>' +
                         '</div>' +
                         '<div class="ir-rev-preview" style="display:none" data-empty="' + esc(tr('review.preview_empty', null, 'Nothing to preview yet.')) + '"></div>' +
                         '<textarea class="ir-rev" placeholder="' + esc(tr('ui.panel.review_placeholder', null, 'Add a review (optional)\u2026')) + '" maxlength="' + (_STARTRACK_CONFIG.maxReviewLength || 10000) + '" rows="4"></textarea>' +
@@ -2383,6 +2430,8 @@
                         '<div class="ir-rev-foot">' +
                             '<label class="ir-rev-spoil"><input type="checkbox" class="ir-rev-spoil-cb" /><span>' + esc(tr('review.contains_spoilers', null, 'Contains spoilers')) + '</span></label>' +
                             '<span class="ir-rev-hint">0 / ' + (_STARTRACK_CONFIG.maxReviewLength || 10000) + '</span>' +
+                            '<button type="button" class="ir-rev-done">' + esc(tr('review.done', null, 'Done')) + '</button>' +
+                        '</div>' +
                         '</div>' +
                     '</div>' +
                     '<div class="ir-submit-row">' +
@@ -7377,7 +7426,7 @@
             // Inside the review box, left/right belong to the caret.
             if (active && active.classList && active.classList.contains('ir-rev') && horiz) return;
 
-            var rows = _stPanelRows(panel);
+            var rows = _stPanelRows(panel.querySelector('.ir-rev-full .ir-rev-sheet') || panel);
             if (!rows.length) return;
 
             var r = -1, c = -1;
@@ -7524,6 +7573,7 @@
         });
         document.addEventListener('click', function (e) {
             if (open && !el.contains(e.target)) {
+                if (typeof _revExitFull === 'function') _revExitFull();
                 open = false;
                 panel.classList.remove('ir-open');
                 // Also collapse the Letterboxd view so the next open doesn't
@@ -7559,7 +7609,7 @@
         var revPvBtn = el.querySelector('.ir-rev-tool-pv');
         _revShowEditor = function () {
             if (revPv) revPv.style.display = 'none';
-            if (rev) { rev.style.display = ''; _revFit(rev); }
+            if (rev) { rev.style.display = ''; rev.classList.remove('ir-rev-hidden'); _revFit(rev); }
             if (revPvBtn) { revPvBtn.classList.remove('ir-on'); revPvBtn.setAttribute('aria-pressed', 'false'); }
         };
         el.querySelectorAll('.ir-rev-tool').forEach(function (btn) {
@@ -7567,12 +7617,14 @@
                 e.preventDefault(); e.stopPropagation();
                 if (!rev) return;
                 var t = btn.getAttribute('data-rt');
+                if (t === 'full') { _revSetFull(!revWrap.classList.contains('ir-rev-full')); return; }
                 if (t === 'preview') {
                     var showing = revPv && revPv.style.display !== 'none';
                     if (showing) { _revShowEditor(); rev.focus(); return; }
                     if (revPv) { revPv.innerHTML = reviewHtml(rev.value.trim()); revPv.style.display = ''; }
                     if (revPv) revPv.style.minHeight = (rev.offsetHeight || 92) + 'px';
                     rev.style.display = 'none';
+                    rev.classList.add('ir-rev-hidden');
                     btn.classList.add('ir-on');
                     btn.setAttribute('aria-pressed', 'true');
                     return;
@@ -7583,6 +7635,70 @@
                 _revFit(rev);
             });
         });
+        // ---- full-screen writing, like Letterboxd's review dialog ----
+        // The same textarea, toolbar and spoiler box move into a centred
+        // sheet, so nothing is copied and nothing can get out of step.
+        var revWrap = el.querySelector('.ir-rev-wrap');
+        var revFullBtn = el.querySelector('.ir-rev-tool-full');
+        var revDone = el.querySelector('.ir-rev-done');
+        var panelEl = el.querySelector('.ir-panel');
+        function _revFillHead() {
+            var id = _curId;
+            var stEl = el.querySelector('.ir-rev-stars');
+            if (stEl) stEl.textContent = _pendingStars ? starsText(_pendingStars) : '';
+            if (!id) return;
+            getItemsMeta([id]).then(function (meta) {
+                var m = meta[id]; if (!m || id !== _curId) return;
+                var tEl = el.querySelector('.ir-rev-title');
+                if (tEl) tEl.textContent = m.name + (m.year ? ' (' + m.year + ')' : '');
+                var img = el.querySelector('.ir-rev-poster');
+                if (img) {
+                    if (m.imageTag) { img.src = _ST_BASE + '/Items/' + id + '/Images/Primary?fillHeight=240&fillWidth=160&quality=90&tag=' + m.imageTag; img.style.display = ''; }
+                    else img.style.display = 'none';
+                }
+            });
+        }
+        function _revSetFull(on) {
+            if (!revWrap) return;
+            revWrap.classList.toggle('ir-rev-full', on);
+            if (panelEl) panelEl.classList.toggle('ir-panel-writing', on);
+            try { document.documentElement.classList.toggle('ir-writing-lock', on); } catch (e) {}
+            if (revFullBtn) {
+                revFullBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+                var lbl = on ? tr('review.collapse', null, 'Exit full screen') : tr('review.expand', null, 'Write in full screen');
+                revFullBtn.title = lbl; revFullBtn.setAttribute('aria-label', lbl);
+            }
+            if (on) {
+                _revFillHead();
+                if (rev) {
+                    rev.style.height = '';
+                    if (revPv && revPv.style.display !== 'none') { revPv.style.minHeight = ''; }
+                    else setTimeout(function () { try { rev.focus(); var n = rev.value.length; rev.setSelectionRange(n, n); rev.scrollTop = rev.scrollHeight; } catch (e) {} }, 0);
+                }
+            } else {
+                _revFit(rev);
+                if (revFullBtn) try { revFullBtn.focus(); } catch (e) {}
+            }
+        }
+        _revExitFull = function () { if (revWrap && revWrap.classList.contains('ir-rev-full')) _revSetFull(false); };
+        if (revDone) revDone.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); _revSetFull(false); });
+        if (revWrap) {
+            // A click on the dimmed backdrop (the wrap itself) leaves full
+            // screen with the text kept.
+            revWrap.addEventListener('click', function (e) {
+                if (e.target === revWrap && revWrap.classList.contains('ir-rev-full')) { e.stopPropagation(); _revSetFull(false); }
+            });
+            revWrap.addEventListener('keydown', function (e) {
+                if (!revWrap.classList.contains('ir-rev-full')) return;
+                var k = e.key;
+                var inText = document.activeElement === rev;
+                if (k === 'Escape' || k === 'GoBack' || k === 'XF86Back' || (k === 'Backspace' && !inText)) {
+                    e.preventDefault(); e.stopPropagation(); _revSetFull(false); return;
+                }
+                if (k === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); _revSetFull(false); }
+            });
+        }
+
         var revSpoilLbl = el.querySelector('.ir-rev-spoil');
         if (revSpoilLbl) revSpoilLbl.addEventListener('click', function (e) { e.stopPropagation(); });
 
@@ -8583,6 +8699,7 @@
             var revEl = el.querySelector('.ir-rev'); if (revEl) revEl.value = '';
             var spoilEl0 = el.querySelector('.ir-rev-spoil-cb'); if (spoilEl0) spoilEl0.checked = false;
             if (typeof _revShowEditor === 'function') _revShowEditor();
+            if (typeof _revExitFull === 'function') _revExitFull();
             apiGet(itemId).then(function (d) { render(d || { totalRatings: 0, averageRating: 0, userRatings: [] }); });
         }
         el.classList.add('ir-on');

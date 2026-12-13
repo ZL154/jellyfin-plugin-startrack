@@ -772,5 +772,9 @@
   "review.spoilers_hidden": "Esta crítica contém spoilers.",
   "review.spoilers_show": "Mostrar",
   "review.read_more": "Ler mais",
-  "review.read_less": "Mostrar menos"
+  "review.read_less": "Mostrar menos",
+  "review.your_review": "Sua crítica",
+  "review.expand": "Escrever em tela cheia",
+  "review.collapse": "Sair da tela cheia",
+  "review.done": "Concluído"
 }

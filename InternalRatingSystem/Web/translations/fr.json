@@ -772,5 +772,9 @@
   "review.spoilers_hidden": "Cette critique contient des spoilers.",
   "review.spoilers_show": "Afficher",
   "review.read_more": "Lire la suite",
-  "review.read_less": "Afficher moins"
+  "review.read_less": "Afficher moins",
+  "review.your_review": "Votre critique",
+  "review.expand": "Écrire en plein écran",
+  "review.collapse": "Quitter le plein écran",
+  "review.done": "Terminé"
 }

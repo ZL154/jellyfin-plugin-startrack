@@ -772,5 +772,9 @@
   "review.spoilers_hidden": "此评论包含剧透。",
   "review.spoilers_show": "显示",
   "review.read_more": "阅读更多",
-  "review.read_less": "收起"
+  "review.read_less": "收起",
+  "review.your_review": "你的影评",
+  "review.expand": "全屏写作",
+  "review.collapse": "退出全屏",
+  "review.done": "完成"
 }

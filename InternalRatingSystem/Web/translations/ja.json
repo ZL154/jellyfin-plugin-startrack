@@ -772,5 +772,9 @@
   "review.spoilers_hidden": "このレビューにはネタバレが含まれています。",
   "review.spoilers_show": "表示",
   "review.read_more": "続きを読む",
-  "review.read_less": "閉じる"
+  "review.read_less": "閉じる",
+  "review.your_review": "あなたのレビュー",
+  "review.expand": "全画面で書く",
+  "review.collapse": "全画面を終了",
+  "review.done": "完了"
 }

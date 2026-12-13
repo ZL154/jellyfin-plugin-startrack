@@ -772,5 +772,9 @@
   "review.spoilers_hidden": "Diese Rezension enthält Spoiler.",
   "review.spoilers_show": "Anzeigen",
   "review.read_more": "Weiterlesen",
-  "review.read_less": "Weniger anzeigen"
+  "review.read_less": "Weniger anzeigen",
+  "review.your_review": "Deine Kritik",
+  "review.expand": "Im Vollbild schreiben",
+  "review.collapse": "Vollbild beenden",
+  "review.done": "Fertig"
 }
